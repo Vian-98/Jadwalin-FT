@@ -26,6 +26,7 @@ class BookingResource extends JsonResource
             'jam_selesai' => substr((string) $this->jam_selesai, 0, 5),
             'jumlah_slot' => $this->jumlah_slot,
             'nama_kegiatan' => $this->nama_kegiatan,
+            'nama_dosen' => $this->nama_dosen,
             'keterangan' => $this->keterangan,
             'status' => $status,
             'status_label' => match ($status) {

@@ -23,6 +23,7 @@ Route::prefix('v1')->group(function () {
         Route::get('periode-aktif', [PublicJadwalController::class, 'periodeAktif']);
         Route::get('filter-options', [PublicJadwalController::class, 'filterOptions']);
         Route::get('jadwal', [PublicJadwalController::class, 'jadwal']);
+        Route::get('jadwal/export', [PublicJadwalController::class, 'exportJadwal']);
     });
 
     // ------------------------------------------------------------------
@@ -60,6 +61,7 @@ Route::prefix('v1')->group(function () {
 
         // Booking
         Route::get('booking', [BookingController::class, 'index']);
+        Route::get('booking/export', [BookingController::class, 'export']);
         Route::get('booking/{id}', [BookingController::class, 'show']);
         Route::post('booking', [BookingController::class, 'store'])->middleware('throttle:booking');
         Route::post('booking/{id}/pindah', [BookingController::class, 'move'])->middleware('throttle:30,1');

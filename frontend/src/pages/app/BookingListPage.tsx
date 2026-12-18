@@ -6,7 +6,9 @@ import {
   ArrowLeftRight,
   CalendarDays,
   Check,
+  Download,
   Eye,
+  FileText,
   History,
   RotateCcw,
   Search,
@@ -140,21 +142,65 @@ export default function BookingListPage() {
   const items = listQuery.data?.items ?? [];
   const meta = listQuery.data?.meta ?? null;
   const hasActiveFilters = Object.values(filters).some((value) => value !== '');
+  const [exporting, setExporting] = useState<'csv' | 'pdf' | null>(null);
+
+  const handleExport = async (format: 'csv' | 'pdf') => {
+    setExporting(format);
+    try {
+      const exportParams: Record<string, string> = { format };
+      if (filters.search) exportParams.search = filters.search;
+      if (filters.status) exportParams.status = filters.status;
+      if (filters.gedung_id) exportParams.gedung_id = filters.gedung_id;
+      if (filters.prodi_id) exportParams.prodi_id = filters.prodi_id;
+      const res = await api.get('/booking/export', { params: exportParams, responseType: 'blob' });
+      const url = window.URL.createObjectURL(new Blob([res.data]));
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `jadwal-kuliah-ft.${format}`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+      toast.success(`Jadwal berhasil diekspor ke ${format.toUpperCase()}.`);
+    } catch (err) {
+      toast.error('Gagal mengekspor jadwal', parseApiError(err).message);
+    } finally {
+      setExporting(null);
+    }
+  };
 
   return (
     <div className="stack" style={{ gap: 20 }}>
       <div className="page-header" style={{ marginBottom: 0 }}>
         <div>
-          <h1 className="page-title">{dekanat ? 'Semua Booking' : 'Booking Saya'}</h1>
+          <h1 className="page-title">{dekanat ? 'Semua Jadwal & Booking' : 'Jadwal & Booking Saya'}</h1>
           <p className="page-desc">
             {dekanat
-              ? 'Kelola seluruh booking ruangan: lihat detail, batalkan dengan alasan, atau pindahkan slot melalui override Dekanat.'
-              : 'Lihat riwayat dan status booking ruangan program studi Anda, serta batalkan booking yang masih aktif.'}
+              ? 'Kelola seluruh jadwal 1 semester: lihat detail, ubah/pindah slot, batalkan dengan alasan, atau ekspor ke CSV/PDF.'
+              : 'Lihat jadwal tetap 1 semester prodi Anda, pindah ke ruangan kosong lain, atau ekspor jadwal ke CSV/PDF.'}
           </p>
         </div>
         <div className="page-actions">
-          <Link to="/app/kalender" className="btn btn-primary">
-            <CalendarDays size={16} /> Buat Booking Baru
+          <Button
+            variant="secondary"
+            size="sm"
+            icon={Download}
+            loading={exporting === 'csv'}
+            onClick={() => handleExport('csv')}
+          >
+            Ekspor CSV
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
+            icon={FileText}
+            loading={exporting === 'pdf'}
+            onClick={() => handleExport('pdf')}
+          >
+            Ekspor PDF
+          </Button>
+          <Link to="/app/kalender" className="btn btn-primary btn-sm">
+            <CalendarDays size={15} /> Buat Booking Baru
           </Link>
         </div>
       </div>
@@ -310,6 +356,11 @@ export default function BookingListPage() {
                         >
                           {booking.nama_kegiatan}
                         </button>
+                        {booking.nama_dosen ? (
+                          <div className="cell-sub" style={{ fontWeight: 600, color: 'var(--text-secondary)' }}>
+                            Dosen: {booking.nama_dosen}
+                          </div>
+                        ) : null}
                         {booking.keterangan ? <div className="cell-sub">{booking.keterangan}</div> : null}
                         {booking.is_dekanat_override ? (
                           <div style={{ marginTop: 5 }}>
@@ -332,9 +383,11 @@ export default function BookingListPage() {
                         </td>
                       ) : null}
                       <td data-label="Waktu">
-                        <div className="cell-primary">{formatDate(booking.tanggal, 'dd MMM yyyy')}</div>
+                        <div className="cell-primary">
+                          Setiap {booking.hari_label ?? formatDate(booking.tanggal, 'EEEE')}
+                        </div>
                         <div className="cell-sub mono">
-                          {formatTimeRange(booking.jam_mulai, booking.jam_selesai)} • {booking.jumlah_slot} slot
+                          {formatTimeRange(booking.jam_mulai, booking.jam_selesai)} • {booking.jumlah_slot} SKS
                         </div>
                       </td>
                       <td data-label="Status">
@@ -351,13 +404,13 @@ export default function BookingListPage() {
                             aria-label={`Lihat detail ${booking.nama_kegiatan}`}
                             onClick={() => setDetailId(booking.id)}
                           />
-                          {dekanat && booking.status === 'confirmed' ? (
+                          {booking.status === 'confirmed' ? (
                             <Button
                               variant="soft"
                               size="sm"
                               className="btn-icon"
                               icon={ArrowLeftRight}
-                              title="Pindah slot (override)"
+                              title={dekanat ? 'Pindah slot (override)' : 'Pindah / ubah ruangan'}
                               aria-label={`Pindah slot ${booking.nama_kegiatan}`}
                               onClick={() => {
                                 const next = new URLSearchParams(searchParams);
@@ -405,9 +458,10 @@ export default function BookingListPage() {
 
       <OverrideMoveDrawer
         bookingId={moveId}
+        dekanat={dekanat}
         onClose={closeMove}
         onSuccess={() => {
-          toast.success('Booking berhasil dipindahkan ke slot baru.');
+          toast.success('Jadwal berhasil dipindahkan ke ruangan/slot baru.');
           invalidate();
           closeMove();
         }}
@@ -416,19 +470,21 @@ export default function BookingListPage() {
   );
 }
 
-/* --------------------------- Override move drawer -------------------------- */
+/* --------------------------- Override / Prodi move drawer -------------------------- */
 
 function OverrideMoveDrawer({
   bookingId,
+  dekanat,
   onClose,
   onSuccess,
 }: {
   bookingId: number | null;
+  dekanat: boolean;
   onClose: () => void;
   onSuccess: () => void;
 }) {
   const [ruanganId, setRuanganId] = useState('');
-  const [tanggal, setTanggal] = useState(todayInput());
+  const [hariKe, setHariKe] = useState<number>(1);
   const [alasan, setAlasan] = useState('');
   const [selected, setSelected] = useState<RoomSlot[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -451,7 +507,7 @@ function OverrideMoveDrawer({
   useEffect(() => {
     if (booking && booking.id === bookingId) {
       setRuanganId(String(booking.ruangan_id));
-      setTanggal(booking.tanggal);
+      setHariKe(booking.hari_ke ?? 1);
     }
   }, [booking?.id, bookingId]);
 
@@ -462,19 +518,19 @@ function OverrideMoveDrawer({
   });
 
   const kalenderQuery = useQuery({
-    queryKey: ['kalender', 'override-move', ruanganId, tanggal],
-    enabled: bookingId !== null && ruanganId !== '' && tanggal !== '',
+    queryKey: ['kalender', 'override-move', ruanganId, hariKe],
+    enabled: bookingId !== null && ruanganId !== '',
     queryFn: async () =>
       (
         await api.get('/kalender', {
-          params: { tanggal, ruangan_id: ruanganId },
+          params: { hari_ke: hariKe, ruangan_id: ruanganId, sesi: 'semua' },
         })
       ).data.data as KalenderPayload,
   });
 
   useEffect(() => {
     setSelected([]);
-  }, [ruanganId, tanggal]);
+  }, [ruanganId, hariKe]);
 
   const timeIndex = useMemo(() => {
     const map = new Map<string, number>();
@@ -512,12 +568,20 @@ function OverrideMoveDrawer({
   const mutation = useMutation({
     mutationFn: async () => {
       if (bookingId === null) return;
-      await api.post(`/booking/${bookingId}/override-pindah`, {
-        room_slot_ids: [...selected]
-          .sort((a, b) => (timeIndex.get(a.jam_mulai) ?? 0) - (timeIndex.get(b.jam_mulai) ?? 0))
-          .map((slot) => slot.id),
-        alasan: alasan.trim(),
-      });
+      const roomSlotIds = [...selected]
+        .sort((a, b) => (timeIndex.get(a.jam_mulai) ?? 0) - (timeIndex.get(b.jam_mulai) ?? 0))
+        .map((slot) => slot.id);
+
+      if (dekanat) {
+        await api.post(`/booking/${bookingId}/override-pindah`, {
+          room_slot_ids: roomSlotIds,
+          alasan: alasan.trim(),
+        });
+      } else {
+        await api.post(`/booking/${bookingId}/pindah`, {
+          room_slot_ids: roomSlotIds,
+        });
+      }
     },
     onSuccess,
     onError: (err) => setError(parseApiError(err).message),
@@ -529,7 +593,14 @@ function OverrideMoveDrawer({
       setError('Pilih minimal satu slot tujuan yang tersedia.');
       return;
     }
-    if (!alasan.trim()) {
+    const sorted = [...selected].sort(
+      (a, b) => (timeIndex.get(a.jam_mulai) ?? 0) - (timeIndex.get(b.jam_mulai) ?? 0),
+    );
+    if (sorted[0].jam_mulai >= '17:00') {
+      setError('Jam masuk kelas tidak boleh pada atau setelah pukul 17.00 WIB.');
+      return;
+    }
+    if (dekanat && !alasan.trim()) {
       setError('Alasan override wajib diisi.');
       return;
     }
@@ -600,8 +671,8 @@ function OverrideMoveDrawer({
               {booking.ruangan?.nama ?? '-'} — {booking.ruangan?.gedung?.nama ?? '-'}
             </div>
             <div className="muted" style={{ fontSize: 13, marginTop: 2 }}>
-              {formatDateLong(booking.tanggal)} • {formatTimeRange(booking.jam_mulai, booking.jam_selesai)} (
-              {booking.jumlah_slot} slot)
+              Setiap {booking.hari_label ?? 'Senin'} (1 Semester) • {formatTimeRange(booking.jam_mulai, booking.jam_selesai)} (
+              {booking.jumlah_slot} SKS)
             </div>
           </div>
 
@@ -618,12 +689,18 @@ function OverrideMoveDrawer({
                 </option>
               ))}
             </Select>
-            <Input
-              label="Tanggal tujuan"
-              type="date"
-              value={tanggal}
-              onChange={(event) => setTanggal(event.target.value)}
-            />
+            <Select
+              label="Hari tujuan"
+              value={String(hariKe)}
+              onChange={(event) => setHariKe(Number(event.target.value))}
+            >
+              <option value="1">Senin</option>
+              <option value="2">Selasa</option>
+              <option value="3">Rabu</option>
+              <option value="4">Kamis</option>
+              <option value="5">Jumat</option>
+              <option value="6">Sabtu</option>
+            </Select>
           </div>
 
           {kalenderQuery.isLoading ? (
@@ -699,15 +776,13 @@ function OverrideMoveDrawer({
                       <span className="slot-sub">
                         {slot.status === 'terbooking'
                           ? slot.booking
-                            ? `Terbooking • ${slot.booking.nama_kegiatan}`
-                            : 'Sudah terbooking'
+                            ? `Terisi • ${slot.booking.nama_kegiatan}`
+                            : 'Terisi'
                           : slot.status === 'ditutup'
-                            ? 'Ditutup'
-                            : slot.display_status === 'reserved_jurusan_sendiri'
-                              ? 'Prioritas jurusan Anda'
-                              : slot.display_status === 'reserved_jurusan_lain'
-                                ? `Reservasi ${slot.reserved_for_jurusan?.nama_singkat ?? 'jurusan lain'}`
-                                : 'Tersedia — dapat dipindahkan'}
+                            ? 'Tutup'
+                            : slot.jam_mulai >= '17:00'
+                              ? 'Kosong (lanjutan <17.00)'
+                              : 'Kosong'}
                       </span>
                     </button>
                   );
@@ -715,31 +790,32 @@ function OverrideMoveDrawer({
               </div>
               {orderedSelected.length > 0 ? (
                 <div className="muted" style={{ fontSize: 12.5, marginTop: 10 }}>
-                  Tujuan: <strong>{selectedRoom?.nama ?? '-'}</strong> • {formatDateLong(tanggal)} •{' '}
+                  Tujuan: <strong>{selectedRoom?.nama ?? '-'}</strong> • Setiap {payload?.hari_label ?? 'Senin'} •{' '}
                   <span className="mono">
                     {orderedSelected[0].jam_mulai}–{orderedSelected[orderedSelected.length - 1].jam_selesai}
                   </span>{' '}
-                  ({orderedSelected.length} slot)
+                  ({orderedSelected.length} SKS)
                 </div>
               ) : (
                 <div className="muted" style={{ fontSize: 12.5, marginTop: 10 }}>
-                  Slot bertanda terbooking atau ditutup tidak dapat dipilih sebagai tujuan.
+                  Pilih slot kosong berurutan dengan jam masuk sebelum pukul 17.00 WIB.
                 </div>
               )}
             </div>
           )}
 
-          <Textarea
-            label="Alasan override"
-            required
-            placeholder="Contoh: penyesuaian jadwal ujian atau kegiatan fakultas…"
-            value={alasan}
-            onChange={(event) => setAlasan(event.target.value)}
-            maxLength={2000}
-          />
+          {dekanat ? (
+            <Textarea
+              label="Alasan override"
+              required
+              placeholder="Contoh: penyesuaian jadwal ujian atau kegiatan fakultas…"
+              value={alasan}
+              onChange={(event) => setAlasan(event.target.value)}
+              maxLength={2000}
+            />
+          ) : null}
           <p className="muted" style={{ fontSize: 12.5 }}>
-            Slot lama akan dikembalikan ke status tersedia dan pemesan akan menerima notifikasi serta email tentang
-            pemindahan ini.
+            Slot lama akan dikembalikan menjadi Kosong setelah pemindahan berhasil.
           </p>
         </div>
       )}

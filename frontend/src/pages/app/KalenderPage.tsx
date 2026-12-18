@@ -481,28 +481,34 @@ export default function KalenderPage() {
         /* ========================= MODE CARI CEPAT (QUICK WAR) ========================= */
         <div className="stack" style={{ gap: 18 }}>
           <SectionCard
-            title="Cari Cepat Ruangan Kosong"
-            subtitle="Pilih tanggal, jam mulai, dan durasi SKS — sistem langsung menyaring ruangan yang kosong dan lolos validator kuota."
+            title="Cari Cepat Ruangan Kosong (1 Semester)"
+            subtitle="Pilih hari kuliah, jam masuk (< 17.00 WIB), dan durasi SKS — sistem langsung menyaring ruangan kosong yang lolos validator kuota."
           >
-            <div className="toolbar" style={{ marginBottom: 0 }}>
-              <Input
-                label="Tanggal"
-                type="date"
-                value={quickFilters.tanggal}
-                onChange={(e) => setQuickFilters((p) => ({ ...p, tanggal: e.target.value }))}
-                style={{ width: 165 }}
-              />
-              <Select
-                label="Jam Mulai"
-                value={quickFilters.jam_mulai}
-                onChange={(e) => setQuickFilters((p) => ({ ...p, jam_mulai: e.target.value }))}
-              >
-                {QUICK_TIMES.map((t) => (
-                  <option key={t} value={t}>
-                    {t} WIB
-                  </option>
+            <div className="stack" style={{ gap: 14 }}>
+              <div className="sesi-pills" role="group" aria-label="Pilih hari kuliah">
+                {HARI_OPTIONS.map((h) => (
+                  <button
+                    key={h.hari_ke}
+                    type="button"
+                    className={cn('sesi-pill', quickFilters.hari_ke === h.hari_ke && 'active')}
+                    onClick={() => setQuickFilters((p) => ({ ...p, hari_ke: h.hari_ke }))}
+                  >
+                    {h.label}
+                  </button>
                 ))}
-              </Select>
+              </div>
+              <div className="toolbar" style={{ marginBottom: 0 }}>
+                <Select
+                  label="Jam Masuk (< 17.00)"
+                  value={quickFilters.jam_mulai}
+                  onChange={(e) => setQuickFilters((p) => ({ ...p, jam_mulai: e.target.value }))}
+                >
+                  {QUICK_TIMES.map((t) => (
+                    <option key={t} value={t}>
+                      {t} WIB
+                    </option>
+                  ))}
+                </Select>
               <Select
                 label="Durasi"
                 value={String(quickFilters.jumlah_slot)}
@@ -535,18 +541,19 @@ export default function KalenderPage() {
                   </option>
                 ))}
               </Select>
-              <Select
-                label="Gedung"
-                value={quickFilters.gedung_id}
-                onChange={(e) => setQuickFilters((p) => ({ ...p, gedung_id: e.target.value }))}
-              >
-                <option value="">Semua gedung</option>
-                {gedungList.map((g) => (
-                  <option key={g.id} value={g.id}>
-                    {g.nama}
-                  </option>
-                ))}
-              </Select>
+                <Select
+                  label="Gedung"
+                  value={quickFilters.gedung_id}
+                  onChange={(e) => setQuickFilters((p) => ({ ...p, gedung_id: e.target.value }))}
+                >
+                  <option value="">Semua gedung</option>
+                  {gedungList.map((g) => (
+                    <option key={g.id} value={g.id}>
+                      {g.nama}
+                    </option>
+                  ))}
+                </Select>
+              </div>
             </div>
           </SectionCard>
 
@@ -554,7 +561,7 @@ export default function KalenderPage() {
             title="Hasil Pencarian Ruangan"
             subtitle={
               quickQuery.data?.jam_selesai
-                ? `${formatDateLong(quickFilters.tanggal)} • ${quickFilters.jam_mulai}–${quickQuery.data.jam_selesai} (${quickFilters.jumlah_slot} SKS) • ${quickQuery.data.results.length} ruangan kosong`
+                ? `Setiap ${hariLabelOf(quickFilters.hari_ke)} • ${quickFilters.jam_mulai}–${quickQuery.data.jam_selesai} (${quickFilters.jumlah_slot} SKS) • ${quickQuery.data.results.length} ruangan kosong`
                 : 'Menampilkan ruangan yang kosong berurutan pada jam pilihan.'
             }
           >
@@ -653,30 +660,26 @@ export default function KalenderPage() {
         <>
           <SectionCard>
             <div className="stack" style={{ gap: 14 }}>
-              <div className="toolbar" style={{ marginBottom: 0 }}>
-                <div className="row" style={{ gap: 6, alignItems: 'flex-end' }}>
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    icon={ChevronLeft}
-                    onClick={() => shiftDate(-1)}
-                    aria-label="Hari sebelumnya"
-                  />
-                  <Input
-                    label="Tanggal"
-                    type="date"
-                    value={filters.tanggal}
-                    onChange={(event) => updateFilter({ tanggal: event.target.value })}
-                    style={{ width: 165 }}
-                  />
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    icon={ChevronRight}
-                    onClick={() => shiftDate(1)}
-                    aria-label="Hari berikutnya"
-                  />
+              {/* Tab 6 Hari Kuliah (Jadwal Tetap 1 Semester) */}
+              <div className="row-between" style={{ flexWrap: 'wrap', gap: 10 }}>
+                <div className="sesi-pills" role="tablist" aria-label="Pilih hari kuliah">
+                  {HARI_OPTIONS.map((h) => (
+                    <button
+                      key={h.hari_ke}
+                      type="button"
+                      role="tab"
+                      aria-selected={filters.hari_ke === h.hari_ke}
+                      className={cn('sesi-pill', filters.hari_ke === h.hari_ke && 'active')}
+                      onClick={() => updateFilter({ hari_ke: h.hari_ke })}
+                    >
+                      {h.label}
+                    </button>
+                  ))}
                 </div>
+                <Badge tone="info">Jadwal Tetap 1 Semester • Masuk &lt; 17.00 WIB</Badge>
+              </div>
+
+              <div className="toolbar" style={{ marginBottom: 0 }}>
                 <Select
                   label="Jurusan"
                   value={filters.jurusan_id}
@@ -725,9 +728,6 @@ export default function KalenderPage() {
                 <Button variant="ghost" icon={RotateCcw} onClick={resetFilters}>
                   Reset
                 </Button>
-                <Button variant="soft" onClick={() => updateFilter({ tanggal: todayInput() })}>
-                  Hari ini
-                </Button>
               </div>
 
               {/* Filter Sesi Waktu agar tabel ringkas dan tidak memusingkan */}
@@ -771,7 +771,7 @@ export default function KalenderPage() {
                   </span>
                   <div>
                     <div style={{ fontWeight: 700, fontSize: 14.5 }}>
-                      {formatDateLong(payload.tanggal ?? filters.tanggal)}
+                      Setiap Hari {payload.hari_label ?? hariLabelOf(filters.hari_ke)} — Jadwal 1 Semester
                     </div>
                     <div className="muted" style={{ fontSize: 12.5 }}>
                       {payload.periode.nama} • Semester {payload.periode.semester} {payload.periode.tahun_akademik}
@@ -891,7 +891,7 @@ export default function KalenderPage() {
                                         setOverflowTarget({
                                           room,
                                           quota,
-                                          tanggal: payload.tanggal ?? filters.tanggal,
+                                          tanggal: payload.tanggal ?? '',
                                           periodeId: payload.periode!.id,
                                         })
                                       }
@@ -973,7 +973,7 @@ export default function KalenderPage() {
                     {selectedRoom ? ` • ${selectedRoom.nama}` : ''}
                   </div>
                   <div className="muted" style={{ fontSize: 12.5 }}>
-                    {formatDate(orderedSelected[0].tanggal, 'EEEE, dd MMM yyyy')} •{' '}
+                    Setiap {payload?.hari_label ?? hariLabelOf(filters.hari_ke)} (1 Semester) •{' '}
                     {formatTimeRange(
                       orderedSelected[0].jam_mulai,
                       orderedSelected[orderedSelected.length - 1].jam_selesai,
@@ -1024,7 +1024,7 @@ export default function KalenderPage() {
         open={infoSlot !== null}
         onClose={() => setInfoSlot(null)}
         title={infoSlot ? statusAria[infoSlot.display_status] ?? 'Detail Slot' : 'Detail Slot'}
-        subtitle={infoSlot ? formatDateLong(infoSlot.tanggal) : undefined}
+        subtitle={infoSlot ? `Setiap ${infoSlot.hari_label ?? hariLabelOf(filters.hari_ke)}` : undefined}
         footer={
           <Button variant="secondary" onClick={() => setInfoSlot(null)}>
             Tutup
@@ -1045,16 +1045,16 @@ export default function KalenderPage() {
             >
               {infoSlot.display_status === 'terisi' || infoSlot.display_status === 'terbooking'
                 ? infoSlot.is_masked
-                  ? 'Slot ini sudah terisi oleh program studi lain. Detail kegiatan tidak ditampilkan untuk menjaga privasi pemesan.'
-                  : 'Slot ini sudah terisi.'
+                  ? 'Slot ini sudah terisi oleh program studi lain untuk 1 semester. Detail kegiatan tidak ditampilkan untuk menjaga privasi pemesan.'
+                  : 'Slot ini sudah terisi untuk 1 semester.'
                 : infoSlot.display_status === 'ditutup'
                   ? 'Slot ini ditutup oleh Staff Dekanat dan tidak dapat dipesan.'
                   : 'Slot ini kosong dan dapat dipilih untuk booking.'}
             </Alert>
             <div className="detail-list">
               <div className="detail-row">
-                <span className="detail-key">Tanggal</span>
-                <span className="detail-val">{formatDateLong(infoSlot.tanggal)}</span>
+                <span className="detail-key">Hari Kuliah</span>
+                <span className="detail-val">Setiap {infoSlot.hari_label ?? hariLabelOf(filters.hari_ke)} (1 Semester)</span>
               </div>
               <div className="detail-row">
                 <span className="detail-key">Waktu</span>
@@ -1127,6 +1127,7 @@ function BookingDrawer({
   const open = draft !== null;
   const [prodiId, setProdiId] = useState('');
   const [namaKegiatan, setNamaKegiatan] = useState('');
+  const [namaDosen, setNamaDosen] = useState('');
   const [keterangan, setKeterangan] = useState('');
   const [error, setError] = useState<string | null>(null);
   const toast = useToastStore();
@@ -1154,6 +1155,7 @@ function BookingDrawer({
     if (open) {
       setProdiId('');
       setNamaKegiatan('');
+      setNamaDosen('');
       setKeterangan('');
       setError(null);
     }
@@ -1166,14 +1168,15 @@ function BookingDrawer({
         room_slot_ids: draft.slotIds,
         prodi_id: dekanat && prodiId ? Number(prodiId) : undefined,
         nama_kegiatan: namaKegiatan.trim(),
+        nama_dosen: namaDosen.trim() || null,
         keterangan: keterangan.trim() || null,
       });
       return res.data.data as Booking;
     },
     onSuccess: (booking) => {
       toast.success(
-        'Booking berhasil dikonfirmasi.',
-        `${booking.nama_kegiatan} • ${formatDate(booking.tanggal, 'dd MMM yyyy')}`,
+        'Jadwal 1 semester berhasil dikunci.',
+        `${booking.nama_kegiatan} • Setiap ${booking.hari_label ?? draft?.hariLabel ?? 'Senin'}`,
       );
       onSuccess();
     },
@@ -1240,8 +1243,8 @@ function BookingDrawer({
               <span className="detail-val">{draft?.roomName || '-'}</span>
             </div>
             <div className="detail-row">
-              <span className="detail-key">Tanggal</span>
-              <span className="detail-val">{draft ? formatDateLong(draft.tanggal) : '-'}</span>
+              <span className="detail-key">Hari Kuliah</span>
+              <span className="detail-val">{draft ? `Setiap ${draft.hariLabel} (1 Semester)` : '-'}</span>
             </div>
             <div className="detail-row">
               <span className="detail-key">Waktu</span>
@@ -1277,7 +1280,7 @@ function BookingDrawer({
         ) : null}
 
         <Input
-          label="Nama Kegiatan"
+          label="Mata Kuliah / Nama Kegiatan"
           required
           placeholder="Contoh: Kuliah Teknik Digital"
           value={namaKegiatan}
@@ -1285,9 +1288,17 @@ function BookingDrawer({
           maxLength={255}
           autoFocus={!dekanat}
         />
+        <Input
+          label="Nama Dosen / Pengampu"
+          placeholder="Contoh: Dr. Ir. Ahmad Fauzi, M.T."
+          value={namaDosen}
+          onChange={(event) => setNamaDosen(event.target.value)}
+          maxLength={255}
+          hint="Tulis nama dosen atau tim pengampu (pisahkan dengan koma / garis miring jika lebih dari satu)."
+        />
         <Textarea
           label="Keterangan (opsional)"
-          placeholder="Tambahkan informasi pendukung seperti nama dosen atau jumlah peserta."
+          placeholder="Tambahkan informasi pendukung seperti kelas (A/B) atau jumlah mahasiswa."
           value={keterangan}
           onChange={(event) => setKeterangan(event.target.value)}
           maxLength={2000}
@@ -1338,7 +1349,7 @@ function ManageSlotDrawer({
         if (!mutation.isPending) onClose();
       }}
       title="Kelola Status Slot"
-      subtitle={slot ? `${formatDateLong(slot.tanggal)} • ${formatTimeRange(slot.jam_mulai, slot.jam_selesai)}` : undefined}
+      subtitle={slot ? `Setiap ${slot.hari_label ?? 'Senin'} • ${formatTimeRange(slot.jam_mulai, slot.jam_selesai)}` : undefined}
       footer={
         <>
           <Button variant="secondary" onClick={onClose} disabled={mutation.isPending}>
@@ -1440,7 +1451,7 @@ function RoomOverflowDrawer({
         if (!mutation.isPending) onClose();
       }}
       title="Atur Kuota Prodi Luar"
-      subtitle={target ? `${target.room.nama} • ${formatDateLong(target.tanggal)}` : undefined}
+      subtitle={target ? `${target.room.nama} • Kuota Harian Semester` : undefined}
       footer={
         <>
           <Button variant="secondary" onClick={onClose} disabled={mutation.isPending}>
@@ -1476,8 +1487,8 @@ function RoomOverflowDrawer({
             value={scopeSemuaTanggal ? 'all' : 'day'}
             onChange={(e) => setScopeSemuaTanggal(e.target.value === 'all')}
           >
-            <option value="day">Hanya tanggal {formatDateLong(target.tanggal)}</option>
-            <option value="all">Seluruh tanggal pada periode aktif ini</option>
+            <option value="day">Hanya hari terpilih</option>
+            <option value="all">Seluruh hari pada periode aktif ini</option>
           </Select>
           <Textarea
             label="Alasan (wajib)"

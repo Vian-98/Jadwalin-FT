@@ -36,6 +36,7 @@ class RoomSlotResource extends JsonResource
                         'prodi_nama' => $bookingModel->prodi?->nama,
                         'prodi_jenjang' => $bookingModel->prodi?->jenjang?->value,
                         'nama_kegiatan' => $bookingModel->nama_kegiatan,
+                        'nama_dosen' => $bookingModel->nama_dosen,
                         'keterangan' => $bookingModel->keterangan,
                         'milik_sendiri' => $isOwn,
                     ];

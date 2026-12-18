@@ -118,6 +118,7 @@ class BookingService
                 'jumlah_slot' => $ordered->count(),
                 'is_external_jurusan' => $isExternal,
                 'nama_kegiatan' => $data['nama_kegiatan'],
+                'nama_dosen' => isset($data['nama_dosen']) && trim((string) $data['nama_dosen']) !== '' ? trim((string) $data['nama_dosen']) : null,
                 'keterangan' => $data['keterangan'] ?? null,
                 'status' => StatusBooking::Confirmed->value,
                 'is_dekanat_override' => $override,

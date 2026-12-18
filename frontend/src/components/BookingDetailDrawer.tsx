@@ -68,9 +68,9 @@ export default function BookingDetailDrawer({
           <Button variant="secondary" onClick={onClose} disabled={cancelMutation.isPending}>
             Tutup
           </Button>
-          {dekanat && booking?.status === 'confirmed' ? (
+          {booking?.status === 'confirmed' && (dekanat || booking.prodi_id === user?.prodi_id) ? (
             <Button variant="soft" icon={ArrowLeftRight} onClick={() => booking && onMove(booking.id)}>
-              Pindah Slot
+              {dekanat ? 'Pindah Slot' : 'Pindah / Ubah Ruangan'}
             </Button>
           ) : null}
           {canCancel ? (
@@ -135,6 +135,10 @@ export default function BookingDetailDrawer({
               <span className="detail-val">{booking.prodi?.jurusan?.nama ?? '-'}</span>
             </div>
             <div className="detail-row">
+              <span className="detail-key">Nama Dosen</span>
+              <span className="detail-val">{booking.nama_dosen || '-'}</span>
+            </div>
+            <div className="detail-row">
               <span className="detail-key">Pemesan</span>
               <span className="detail-val">{booking.user?.name ?? '-'}</span>
             </div>
@@ -146,8 +150,10 @@ export default function BookingDetailDrawer({
               </span>
             </div>
             <div className="detail-row">
-              <span className="detail-key">Tanggal</span>
-              <span className="detail-val">{formatDateLong(booking.tanggal)}</span>
+              <span className="detail-key">Hari Kuliah</span>
+              <span className="detail-val">
+                Setiap {booking.hari_label ?? formatDateLong(booking.tanggal)} (1 Semester)
+              </span>
             </div>
             <div className="detail-row">
               <span className="detail-key">Waktu</span>

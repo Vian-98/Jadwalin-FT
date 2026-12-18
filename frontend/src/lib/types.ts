@@ -167,6 +167,7 @@ export interface SlotBookingInfo {
   prodi_nama: string | null;
   prodi_jenjang: string | null;
   nama_kegiatan: string;
+  nama_dosen?: string | null;
   keterangan: string | null;
   milik_sendiri: boolean;
 }
@@ -221,6 +222,7 @@ export interface Booking {
   jam_selesai: string;
   jumlah_slot: number;
   nama_kegiatan: string;
+  nama_dosen?: string | null;
   keterangan: string | null;
   status: 'confirmed' | 'cancelled_by_prodi' | 'cancelled_by_dekanat';
   status_label: string;
@@ -319,6 +321,7 @@ export interface PublicJadwalItem {
   jam_selesai: string;
   jumlah_slot: number;
   nama_kegiatan: string;
+  nama_dosen?: string | null;
   prodi: { id: number; nama: string; jenjang: string; jurusan_nama: string | null; jurusan_singkat: string | null } | null;
   ruangan: {
     id: number;

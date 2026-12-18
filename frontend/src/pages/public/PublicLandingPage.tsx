@@ -8,7 +8,10 @@ import {
   CheckCircle2,
   Clock3,
   DoorOpen,
+  Download,
+  FileText,
   Filter,
+  GraduationCap,
   LayoutGrid,
   LockKeyhole,
   MapPin,
@@ -30,7 +33,7 @@ import { formatDate, formatDateLong, formatNumber } from '@/lib/format';
 import { useAuthStore } from '@/stores/auth';
 
 interface AppliedFilters {
-  tanggal: string;
+  hari_ke: string;
   gedung_id: string;
   jurusan_id: string;
   prodi_id: string;
@@ -38,7 +41,7 @@ interface AppliedFilters {
 }
 
 const emptyFilters: AppliedFilters = {
-  tanggal: '',
+  hari_ke: '',
   gedung_id: '',
   jurusan_id: '',
   prodi_id: '',
@@ -123,6 +126,28 @@ export default function PublicLandingPage() {
 
   const scrollToSchedule = () => {
     document.getElementById('jadwal')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  const [exporting, setExporting] = useState<'csv' | 'pdf' | null>(null);
+  const handlePublicExport = async (format: 'csv' | 'pdf') => {
+    setExporting(format);
+    try {
+      const exportParams: Record<string, string> = { format };
+      Object.entries(applied).forEach(([key, value]) => {
+        if (value) exportParams[key] = value;
+      });
+      const res = await api.get('/public/jadwal/export', { params: exportParams, responseType: 'blob' });
+      const url = window.URL.createObjectURL(new Blob([res.data]));
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `jadwal-publik-ft.${format}`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+    } finally {
+      setExporting(null);
+    }
   };
 
   return (
@@ -251,14 +276,19 @@ export default function PublicLandingPage() {
           <div className="public-schedule">
             <form onSubmit={submitFilters} aria-label="Filter jadwal">
               <div className="public-filter-grid">
-                <Input
-                  label="Tanggal"
-                  type="date"
-                  value={draft.tanggal}
-                  min={periode?.tanggal_berlaku_mulai}
-                  max={periode?.tanggal_berlaku_akhir}
-                  onChange={(event) => setDraft({ ...draft, tanggal: event.target.value })}
-                />
+                <Select
+                  label="Hari Kuliah"
+                  value={draft.hari_ke}
+                  onChange={(event) => setDraft({ ...draft, hari_ke: event.target.value })}
+                >
+                  <option value="">Semua hari (Senin–Sabtu)</option>
+                  <option value="1">Senin</option>
+                  <option value="2">Selasa</option>
+                  <option value="3">Rabu</option>
+                  <option value="4">Kamis</option>
+                  <option value="5">Jumat</option>
+                  <option value="6">Sabtu</option>
+                </Select>
                 <Select
                   label="Gedung"
                   value={draft.gedung_id}
@@ -323,13 +353,29 @@ export default function PublicLandingPage() {
 
             <div className="public-filter-actions">
               <span className="muted" style={{ fontSize: 13 }}>
-                {meta ? `${formatNumber(meta.total)} jadwal ditemukan` : 'Memuat jadwal…'}
+                {meta ? `${formatNumber(meta.total)} jadwal tetap 1 semester ditemukan` : 'Memuat jadwal…'}
               </span>
-              <div className="cal-legend">
-                <span className="legend-item">
-                  <span className="legend-swatch legend-free" /> Jadwal aktif
-                </span>
-                <span className="legend-item muted">Hanya booking berstatus terkonfirmasi yang ditampilkan</span>
+              <div className="row-wrap" style={{ gap: 8, alignItems: 'center' }}>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  icon={Download}
+                  loading={exporting === 'csv'}
+                  onClick={() => handlePublicExport('csv')}
+                >
+                  Unduh CSV
+                </Button>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  icon={FileText}
+                  loading={exporting === 'pdf'}
+                  onClick={() => handlePublicExport('pdf')}
+                >
+                  Unduh PDF
+                </Button>
               </div>
             </div>
 
@@ -372,8 +418,10 @@ export default function PublicLandingPage() {
                   {items.map((item) => (
                     <article key={item.id} className="public-schedule-item">
                       <div className="public-date-block">
-                        <div className="public-date-month">{formatDate(item.tanggal, 'MMM')}</div>
-                        <div className="public-date-day">{formatDate(item.tanggal, 'dd')}</div>
+                        <div className="public-date-month">Setiap</div>
+                        <div className="public-date-day" style={{ fontSize: 16 }}>
+                          {item.hari_label ?? formatDate(item.tanggal, 'EEE')}
+                        </div>
                         <div className="public-date-time">
                           {item.jam_mulai}–{item.jam_selesai}
                         </div>
@@ -381,6 +429,12 @@ export default function PublicLandingPage() {
                       <div style={{ minWidth: 0 }}>
                         <div className="public-item-title">{item.nama_kegiatan}</div>
                         <div className="public-item-meta">
+                          {item.nama_dosen ? (
+                            <span style={{ color: 'var(--text-primary)', fontWeight: 600 }}>
+                              <GraduationCap size={14} />
+                              {item.nama_dosen}
+                            </span>
+                          ) : null}
                           <span>
                             <UserCheck size={14} />
                             {item.prodi ? `${item.prodi.jenjang} ${item.prodi.nama}` : 'Prodi tidak diketahui'}

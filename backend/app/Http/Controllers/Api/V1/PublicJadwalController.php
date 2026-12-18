@@ -10,15 +10,20 @@ use App\Models\Jurusan;
 use App\Models\PeriodeWar;
 use App\Models\Prodi;
 use App\Models\Ruangan;
+use App\Services\ScheduleExportService;
 use App\Services\SlotGeneratorService;
 use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Validation\Rule;
 
 class PublicJadwalController extends Controller
 {
+    public function __construct(private readonly ScheduleExportService $scheduleExport)
+    {
+    }
     public function periodeAktif(): JsonResponse
     {
         $version = (int) Cache::get('public_schedule_version', 1);
@@ -140,6 +145,7 @@ class PublicJadwalController extends Controller
                 'jam_selesai' => substr((string) $b->jam_selesai, 0, 5),
                 'jumlah_slot' => $b->jumlah_slot,
                 'nama_kegiatan' => $b->nama_kegiatan,
+                'nama_dosen' => $b->nama_dosen,
                 'prodi' => $b->prodi ? [
                     'id' => $b->prodi->id,
                     'nama' => $b->prodi->nama,
@@ -181,6 +187,57 @@ class PublicJadwalController extends Controller
         });
 
         return ApiResponse::success($payload['items'], 'OK', $payload['meta']);
+    }
+
+    public function exportJadwal(Request $request)
+    {
+        $filters = $request->validate([
+            'format' => ['required', Rule::in(['csv', 'pdf'])],
+            'periode_war_id' => ['nullable', 'integer', 'exists:periode_war,id'],
+            'hari_ke' => ['nullable', 'integer', 'min:0', 'max:6'],
+            'gedung_id' => ['nullable', 'integer'],
+            'jurusan_id' => ['nullable', 'integer'],
+            'prodi_id' => ['nullable', 'integer'],
+            'ruangan_id' => ['nullable', 'integer'],
+        ]);
+
+        $periode = ! empty($filters['periode_war_id'])
+            ? PeriodeWar::find($filters['periode_war_id'])
+            : PeriodeWar::where('status', StatusPeriodeWar::Aktif->value)->latest('id')->first();
+
+        $bookings = collect();
+        if ($periode) {
+            $query = Booking::query()
+                ->with(['ruangan.gedung', 'prodi.jurusan'])
+                ->where('periode_war_id', $periode->id)
+                ->where('status', 'confirmed');
+
+            if (isset($filters['hari_ke']) && $filters['hari_ke'] !== '') {
+                $query->where('hari_ke', (int) $filters['hari_ke']);
+            }
+            if (! empty($filters['gedung_id'])) {
+                $gedungId = (int) $filters['gedung_id'];
+                $query->whereHas('ruangan', fn ($q) => $q->where('gedung_id', $gedungId));
+            }
+            if (! empty($filters['jurusan_id'])) {
+                $jurusanId = (int) $filters['jurusan_id'];
+                $query->whereHas('prodi', fn ($q) => $q->where('jurusan_id', $jurusanId));
+            }
+            if (! empty($filters['prodi_id'])) {
+                $query->where('prodi_id', (int) $filters['prodi_id']);
+            }
+            if (! empty($filters['ruangan_id'])) {
+                $query->where('ruangan_id', (int) $filters['ruangan_id']);
+            }
+
+            $bookings = $query->orderBy('hari_ke')->orderBy('jam_mulai')->get();
+        }
+
+        if ($filters['format'] === 'pdf') {
+            return $this->scheduleExport->toPdf($bookings, $periode, 'Jadwal Kuliah — Fakultas Teknik Unila', 'jadwal-publik-ft');
+        }
+
+        return $this->scheduleExport->toCsv($bookings, 'jadwal-publik-ft');
     }
 
     private function minutes(string $time): int

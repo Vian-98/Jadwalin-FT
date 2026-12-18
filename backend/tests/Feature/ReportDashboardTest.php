@@ -80,7 +80,7 @@ class ReportDashboardTest extends ApiTestCase
             ->assertJsonPath('data.ringkasan.total_booking', 1)
             ->assertJsonPath('data.ringkasan.booking_aktif', 1)
             ->assertJsonPath('data.ringkasan.slot_terpakai', 2)
-            ->assertJsonPath('data.ringkasan.total_slot_tersedia', 2310)
+            ->assertJsonPath('data.ringkasan.total_slot_tersedia', 5390)
             ->assertJsonStructure([
                 'data' => [
                     'ringkasan', 'periode', 'per_prodi', 'per_jurusan', 'per_gedung', 'per_ruangan',

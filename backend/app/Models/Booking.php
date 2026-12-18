@@ -22,6 +22,7 @@ class Booking extends Model
         'jumlah_slot',
         'is_external_jurusan',
         'nama_kegiatan',
+        'nama_dosen',
         'keterangan',
         'status',
         'cancelled_by',

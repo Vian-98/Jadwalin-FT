@@ -18,6 +18,7 @@ class StoreBookingRequest extends FormRequest
             'room_slot_ids.*' => ['integer', 'exists:room_slots,id'],
             'prodi_id' => ['nullable', 'integer', 'exists:prodi,id'],
             'nama_kegiatan' => ['required', 'string', 'max:255'],
+            'nama_dosen' => ['nullable', 'string', 'max:255'],
             'keterangan' => ['nullable', 'string', 'max:2000'],
         ];
     }

@@ -167,6 +167,88 @@ class BookingTest extends ApiTestCase
         ])->assertStatus(201);
     }
 
+    public function test_jam_masuk_setelah_17_ditolak_tetapi_mulai_sebelum_17_lanjut_lewat_17_diperbolehkan(): void
+    {
+        $this->makePeriode();
+        $teHeaders = $this->authHeaders($this->makeStaffProdi('TE-S1', 'staff.te_sore@ft.unila.ac.id'));
+        $room = $this->roomOfJurusan('TE');
+
+        $slots = RoomSlot::where('ruangan_id', $room->id)
+            ->where('hari_ke', 1)
+            ->orderBy('jam_mulai')
+            ->get()
+            ->keyBy(fn ($s) => substr((string) $s->jam_mulai, 0, 5));
+
+        // Mulai pukul 17:30 (>= 17:00) → DITOLAK
+        $this->withHeaders($teHeaders)->postJson('/api/v1/booking', [
+            'room_slot_ids' => [$slots['17:30']->id],
+            'nama_kegiatan' => 'Kelas Terlalu Sore',
+        ])->assertStatus(422)->assertJsonPath('error.code', 'INVALID_SLOT_SELECTION');
+
+        // Mulai pukul 16:40 (< 17:00) dan berlanjut ke 17:30 (2 SKS: 16:40–18:20) → BOLEH
+        $this->withHeaders($teHeaders)->postJson('/api/v1/booking', [
+            'room_slot_ids' => [$slots['16:40']->id, $slots['17:30']->id],
+            'nama_kegiatan' => 'Kelas Sore Masuk 16.40',
+        ])->assertStatus(201)
+            ->assertJsonPath('data.jam_mulai', '16:40')
+            ->assertJsonPath('data.jam_selesai', '18:20');
+    }
+
+    public function test_staff_prodi_dapat_memindahkan_jadwal_ke_ruangan_kosong_lain(): void
+    {
+        $this->makePeriode();
+        $teHeaders = $this->authHeaders($this->makeStaffProdi('TE-S1', 'staff.te_move@ft.unila.ac.id'));
+        $room1 = $this->roomOfJurusan('TE');
+        $room2 = $this->roomOfJurusan('TS');
+
+        $oldSlot = RoomSlot::where('ruangan_id', $room1->id)->where('hari_ke', 1)->orderBy('jam_mulai')->firstOrFail();
+        $newSlot = RoomSlot::where('ruangan_id', $room2->id)->where('hari_ke', 2)->orderBy('jam_mulai')->firstOrFail();
+
+        $bookingId = $this->withHeaders($teHeaders)->postJson('/api/v1/booking', [
+            'room_slot_ids' => [$oldSlot->id],
+            'nama_kegiatan' => 'Jadwal Semester Awal',
+        ])->assertStatus(201)->json('data.id');
+
+        $this->withHeaders($teHeaders)->postJson("/api/v1/booking/{$bookingId}/pindah", [
+            'room_slot_ids' => [$newSlot->id],
+        ])->assertOk()
+            ->assertJsonPath('data.ruangan.id', $room2->id)
+            ->assertJsonPath('data.hari_ke', 2)
+            ->assertJsonPath('data.hari_label', 'Selasa');
+
+        $this->assertSame('tersedia', $oldSlot->fresh()->status->value);
+        $this->assertSame('terbooking', $newSlot->fresh()->status->value);
+    }
+
+    public function test_booking_menyimpan_nama_dosen_dan_dapat_diekspor_csv_dan_pdf(): void
+    {
+        $this->makePeriode();
+        $teHeaders = $this->authHeaders($this->makeStaffProdi('TE-S1', 'staff.te_export@ft.unila.ac.id'));
+        $room = $this->roomOfJurusan('TE');
+        $slot = RoomSlot::where('ruangan_id', $room->id)->where('hari_ke', 1)->orderBy('jam_mulai')->firstOrFail();
+
+        $this->withHeaders($teHeaders)->postJson('/api/v1/booking', [
+            'room_slot_ids' => [$slot->id],
+            'nama_kegiatan' => 'Sistem Kendali Digital',
+            'nama_dosen' => 'Dr. Ir. Ahmad Fauzi, M.T.',
+        ])->assertStatus(201)
+            ->assertJsonPath('data.nama_dosen', 'Dr. Ir. Ahmad Fauzi, M.T.');
+
+        // Ekspor CSV & PDF oleh Staff Prodi
+        $csvRes = $this->withHeaders($teHeaders)->get('/api/v1/booking/export?format=csv')->assertOk();
+        $this->assertStringContainsString('text/csv', (string) $csvRes->headers->get('content-type'));
+        $this->assertStringContainsString('Dr. Ir. Ahmad Fauzi, M.T.', $csvRes->streamedContent());
+
+        $pdfRes = $this->withHeaders($teHeaders)->get('/api/v1/booking/export?format=pdf')->assertOk();
+        $this->assertStringContainsString('application/pdf', (string) $pdfRes->headers->get('content-type'));
+
+        // Ekspor CSV & PDF Publik (tanpa login)
+        $pubCsv = $this->get('/api/v1/public/jadwal/export?format=csv')->assertOk();
+        $this->assertStringContainsString('Dr. Ir. Ahmad Fauzi, M.T.', $pubCsv->streamedContent());
+        $pubPdf = $this->get('/api/v1/public/jadwal/export?format=pdf')->assertOk();
+        $this->assertStringContainsString('application/pdf', (string) $pubPdf->headers->get('content-type'));
+    }
+
     public function test_booking_slot_open_oleh_prodi_lain_berhasil(): void
     {
         $this->makePeriode();

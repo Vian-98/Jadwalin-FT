@@ -30,28 +30,28 @@ class SlotGeneratorTest extends ApiTestCase
 
         $id = $create->json('data.id');
 
-        // 18 Des 2026 = Jumat, 19 = Sabtu (operasional), 20 = Minggu (libur) → 2 hari.
+        // Model 1 Semester: 6 hari operasional kanonik (Senin–Sabtu) × 55 ruangan × 14 slot = 4620 slot.
         $this->withHeaders($headers)->getJson("/api/v1/periode-war/{$id}/preview")
             ->assertOk()
-            ->assertJsonPath('data.jumlah_hari', 2)
+            ->assertJsonPath('data.jumlah_hari', 6)
             ->assertJsonPath('data.jumlah_ruangan', 55)
             ->assertJsonPath('data.slot_per_hari', 14)
-            ->assertJsonPath('data.total_slot', 1540)
+            ->assertJsonPath('data.total_slot', 4620)
             ->assertJsonPath('data.slot_reserved_per_ruangan_per_hari', 7);
 
         $this->withHeaders($headers)->postJson("/api/v1/periode-war/{$id}/aktifkan")
             ->assertOk()
             ->assertJsonPath('data.status', 'aktif');
 
-        $this->assertSame(1540, RoomSlot::where('periode_war_id', $id)->count());
-        $this->assertSame(0, RoomSlot::where('periode_war_id', $id)->whereDate('tanggal', '2026-12-20')->count());
+        $this->assertSame(4620, RoomSlot::where('periode_war_id', $id)->count());
+        $this->assertSame(0, RoomSlot::where('periode_war_id', $id)->where('hari_ke', 0)->count());
 
         $perHariRuangan = RoomSlot::where('periode_war_id', $id)
-            ->selectRaw('ruangan_id, tanggal, COUNT(*) AS total, COUNT(reserved_for_jurusan_id) AS reserved')
-            ->groupBy('ruangan_id', 'tanggal')
+            ->selectRaw('ruangan_id, hari_ke, COUNT(*) AS total, COUNT(reserved_for_jurusan_id) AS reserved')
+            ->groupBy('ruangan_id', 'hari_ke')
             ->get();
 
-        $this->assertCount(110, $perHariRuangan); // 55 ruangan × 2 hari
+        $this->assertCount(330, $perHariRuangan); // 55 ruangan × 6 hari operasional
         foreach ($perHariRuangan as $row) {
             $this->assertSame(14, (int) $row->total);
             // Model baru: tidak ada pre-marking jam kaku; semua slot bersih kosong (reserved = 0)
