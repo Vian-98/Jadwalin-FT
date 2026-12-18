@@ -1,0 +1,126 @@
+name: jadwalin-ft
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: jadwalin-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-jadwalin_ft}
+      POSTGRES_USER: ${POSTGRES_USER:-jadwalin}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-jadwalin_secret}
+    ports:
+      - "127.0.0.1:${POSTGRES_HOST_PORT:-5433}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-jadwalin} -d ${POSTGRES_DB:-jadwalin_ft}"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  redis:
+    image: redis:7-alpine
+    container_name: jadwalin-redis
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${REDIS_HOST_PORT:-6380}:6379"
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: jadwalin-mailpit
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${MAILPIT_SMTP_PORT:-1025}:1025"
+      - "127.0.0.1:${MAILPIT_UI_PORT:-8025}:8025"
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: jadwalin-backend
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      APP_NAME: "Jadwalin FT"
+      APP_ENV: production
+      APP_KEY: ${APP_KEY:-base64:j/MXCtCILbUAIv2d5DgjHeiXhFaMdhLSIOw6XgKmCXU=}
+      APP_DEBUG: "false"
+      APP_URL: ${APP_URL:-http://localhost:8000}
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:5173}
+      FRONTEND_URL_ALT: ${FRONTEND_URL_ALT:-http://127.0.0.1:5173}
+      APP_TIMEZONE: Asia/Jakarta
+      APP_LOCALE: id
+      APP_FALLBACK_LOCALE: en
+      APP_FAKER_LOCALE: id_ID
+      LOG_CHANNEL: stderr
+      LOG_LEVEL: warning
+      BCRYPT_ROUNDS: 12
+      DB_CONNECTION: pgsql
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_DATABASE: ${POSTGRES_DB:-jadwalin_ft}
+      DB_USERNAME: ${POSTGRES_USER:-jadwalin}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-jadwalin_secret}
+      CACHE_STORE: redis
+      QUEUE_CONNECTION: redis
+      SESSION_DRIVER: redis
+      SESSION_LIFETIME: 120
+      REDIS_CLIENT: predis
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: "null"
+      MAIL_MAILER: smtp
+      MAIL_HOST: mailpit
+      MAIL_PORT: 1025
+      MAIL_USERNAME: "null"
+      MAIL_PASSWORD: "null"
+      MAIL_ENCRYPTION: "null"
+      MAIL_FROM_ADDRESS: no-reply@jadwalin-ft.unila.ac.id
+      MAIL_FROM_NAME: "Jadwalin FT Unila"
+      SANCTUM_ACCESS_TOKEN_TTL: 15
+      REFRESH_TOKEN_TTL_DAYS: 7
+      BOOKING_CANCEL_MIN_HOURS: 24
+      RUN_MIGRATIONS: "true"
+      RUN_SEED: "true"
+      DEKANAT_NAME: ${DEKANAT_NAME:-Staff Dekanat Fakultas Teknik}
+      DEKANAT_EMAIL: ${DEKANAT_EMAIL:-dekanat@ft.unila.ac.id}
+      DEKANAT_PASSWORD: ${DEKANAT_PASSWORD:-JadwalinFT2026!}
+    ports:
+      - "${BACKEND_PORT:-8000}:80"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/api/v1/public/periode-aktif >/dev/null 2>&1 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      start_period: 40s
+      retries: 12
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_API_BASE_URL: ${VITE_API_BASE_URL:-http://localhost:8000/api/v1}
+        VITE_APP_NAME: ${VITE_APP_NAME:-Jadwalin FT}
+    container_name: jadwalin-frontend
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "${FRONTEND_PORT:-5173}:80"
+
+volumes:
+  pgdata:
+  redisdata:
