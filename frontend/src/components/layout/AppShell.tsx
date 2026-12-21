@@ -13,15 +13,18 @@ import {
   LayoutDashboard,
   LogOut,
   BookOpenCheck,
+  Settings,
   Users,
   X,
   type LucideIcon,
 } from 'lucide-react';
 import { api, parseApiError } from '@/lib/api';
-import { cn, Spinner, ThemeToggle } from '@/components/ui';
+import { cn, NotificationListSkeleton, Spinner, ThemeToggle } from '@/components/ui';
+import UserAvatar from '@/components/UserAvatar';
+import UserSettingsModal from '@/components/UserSettingsModal';
 import { useAuthStore, isDekanat } from '@/stores/auth';
 import { useToastStore } from '@/stores/toast';
-import { formatDateTime, initials, relativeTime } from '@/lib/format';
+import { formatDateTime, relativeTime } from '@/lib/format';
 import type { NotificationsPayload, User } from '@/lib/types';
 
 interface NavItem {
@@ -77,7 +80,13 @@ export default function AppShell() {
   const navigate = useNavigate();
   const location = useLocation();
   const queryClient = useQueryClient();
-  const pushToast = useToastStore((state) => state.success);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsTab, setSettingsTab] = useState<'photo' | 'password'>('photo');
+
+  const openProfileSettings = (tab: 'photo' | 'password' = 'photo') => {
+    setSettingsTab(tab);
+    setSettingsOpen(true);
+  };
 
   const items = useMemo(() => (user ? navFor(user) : []), [user]);
   const mobileItems = items.filter((item) => item.mobile);
@@ -132,8 +141,13 @@ export default function AppShell() {
         </nav>
 
         <div className="sidebar-footer">
-          <div className="user-chip">
-            <span className="avatar">{initials(user.name)}</span>
+          <button
+            type="button"
+            className="user-chip user-chip-btn"
+            onClick={() => openProfileSettings('photo')}
+            title="Pengaturan Foto Profil & Password"
+          >
+            <UserAvatar name={user.name} photoUrl={user.profile_photo_url} size="md" />
             <div className="user-chip-info">
               <div className="user-chip-name">{user.name}</div>
               <div className="user-chip-role">
@@ -141,7 +155,8 @@ export default function AppShell() {
                 {user.prodi ? ` • ${user.prodi.jenjang} ${user.prodi.nama}` : ''}
               </div>
             </div>
-          </div>
+            <Settings size={15} className="user-chip-gear" />
+          </button>
           <ButtonLogout onClick={handleLogout} />
         </div>
       </aside>
@@ -159,21 +174,33 @@ export default function AppShell() {
           <div className="topbar-title">{pageTitle}</div>
           <NotificationBell />
           <ThemeToggle />
-          <div className="desktop-only-flex row" style={{ gap: 8 }}>
-            <span className="avatar avatar-sm" title={user.name}>
-              {initials(user.name)}
-            </span>
-            <div style={{ lineHeight: 1.2 }}>
+          <button
+            type="button"
+            className="topbar-profile-btn"
+            onClick={() => openProfileSettings('photo')}
+            title="Pengaturan Foto Profil & Password"
+            aria-label="Buka pengaturan profil dan password"
+          >
+            <UserAvatar name={user.name} photoUrl={user.profile_photo_url} size="sm" />
+            <div className="topbar-profile-text">
               <div style={{ fontSize: 13, fontWeight: 700 }}>{user.name}</div>
               <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>{user.role_label}</div>
             </div>
-          </div>
+          </button>
         </header>
 
         <main className="content">
           <Outlet />
         </main>
       </div>
+
+      <UserSettingsModal
+        isOpen={settingsOpen}
+        onClose={() => setSettingsOpen(false)}
+        user={user}
+        initialTab={settingsTab}
+        onLogout={handleLogout}
+      />
 
       <nav className="mobile-nav" aria-label="Navigasi bawah">
         {mobileItems.map((item) => (
@@ -217,7 +244,7 @@ function NotificationBell() {
   const queryClient = useQueryClient();
   const toast = useToastStore();
 
-  const { data } = useQuery({
+  const { data, isLoading } = useQuery({
     queryKey: ['notifications'],
     queryFn: async () => {
       const res = await api.get('/notifications');
@@ -287,7 +314,9 @@ function NotificationBell() {
             </div>
           </div>
           <div className="notif-list">
-            {items.length === 0 ? (
+            {isLoading ? (
+              <NotificationListSkeleton rows={3} />
+            ) : items.length === 0 ? (
               <div className="empty-state" style={{ padding: '28px 16px' }}>
                 <div className="empty-desc">Belum ada notifikasi.</div>
               </div>

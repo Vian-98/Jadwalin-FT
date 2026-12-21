@@ -32,6 +32,8 @@ class UserResource extends JsonResource
             ] : null),
             'is_active' => $this->is_active,
             'must_change_password' => $this->must_change_password,
+            'profile_photo_url' => $this->profilePhotoUrl(),
+            'has_profile_photo' => filled($this->profile_photo_path),
             'created_at' => $this->created_at?->toIso8601String(),
         ];
     }

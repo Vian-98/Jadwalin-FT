@@ -23,6 +23,8 @@ class User extends Authenticatable
         'prodi_id',
         'is_active',
         'must_change_password',
+        'profile_photo_path',
+        'profile_photo_updated_at',
     ];
 
     protected $hidden = [
@@ -38,7 +40,19 @@ class User extends Authenticatable
             'role' => UserRole::class,
             'is_active' => 'boolean',
             'must_change_password' => 'boolean',
+            'profile_photo_updated_at' => 'datetime',
         ];
+    }
+
+    public function profilePhotoUrl(): ?string
+    {
+        if (! $this->profile_photo_path) {
+            return null;
+        }
+
+        $version = $this->profile_photo_updated_at?->timestamp ?? $this->updated_at?->timestamp ?? 1;
+
+        return "/api/v1/profile/photo/{$this->id}?v={$version}";
     }
 
     public function prodi(): BelongsTo

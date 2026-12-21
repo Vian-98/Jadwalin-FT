@@ -131,7 +131,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
   const inputId = id ?? generatedId;
 
   const control = Icon || action ? (
-    <div className="input-wrap">
+    <div className={cn('input-wrap', !label && !error && !hint ? fieldClassName : undefined)}>
       {Icon ? (
         <span className="input-icon">
           <Icon size={17} />
@@ -391,15 +391,184 @@ export function Skeleton({ style, className }: { style?: React.CSSProperties; cl
 }
 
 export function TableSkeleton({ rows = 5, cols = 4 }: { rows?: number; cols?: number }) {
+  const widths = ['82%', '68%', '56%', '74%', '48%', '64%'];
   return (
-    <div className="stack" style={{ gap: 10 }} aria-label="Memuat data">
+    <div className="stack" style={{ gap: 12 }} role="status" aria-label="Memuat data tabel">
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`,
+          gap: 14,
+          paddingBottom: 10,
+          borderBottom: '1px solid var(--border)',
+        }}
+      >
+        {Array.from({ length: cols }).map((_, c) => (
+          <Skeleton key={c} style={{ height: 12, width: '52%' }} />
+        ))}
+      </div>
       {Array.from({ length: rows }).map((_, r) => (
-        <div key={r} style={{ display: 'grid', gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, gap: 14 }}>
+        <div
+          key={r}
+          style={{
+            display: 'grid',
+            gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`,
+            gap: 14,
+            alignItems: 'center',
+            padding: '6px 0',
+          }}
+        >
           {Array.from({ length: cols }).map((__, c) => (
-            <Skeleton key={c} style={{ height: 16 }} />
+            <div key={c} className="stack" style={{ gap: 6 }}>
+              <Skeleton style={{ height: 14, width: widths[(r + c) % widths.length] }} />
+              {c === 0 ? <Skeleton style={{ height: 10, width: '44%' }} /> : null}
+            </div>
           ))}
         </div>
       ))}
+    </div>
+  );
+}
+
+export function StatCardSkeleton() {
+  return (
+    <div className="stat-card" aria-hidden="true">
+      <div className="stat-head">
+        <Skeleton style={{ height: 13, width: '54%' }} />
+        <Skeleton style={{ width: 38, height: 38, borderRadius: 12 }} />
+      </div>
+      <Skeleton style={{ height: 30, width: '42%', marginTop: 10 }} />
+      <Skeleton style={{ height: 11, width: '76%', marginTop: 8 }} />
+    </div>
+  );
+}
+
+export function CalendarGridSkeleton({ rooms = 5, slots = 7 }: { rooms?: number; slots?: number }) {
+  return (
+    <div className="stack" style={{ gap: 10 }} role="status" aria-label="Memuat kalender ruangan">
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: `92px repeat(${rooms}, minmax(0, 1fr))`,
+          gap: 8,
+          paddingBottom: 8,
+          borderBottom: '1px solid var(--border)',
+        }}
+      >
+        <Skeleton style={{ height: 42, borderRadius: 10 }} />
+        {Array.from({ length: rooms }).map((_, c) => (
+          <div key={c} className="stack" style={{ gap: 5 }}>
+            <Skeleton style={{ height: 14, width: '72%' }} />
+            <Skeleton style={{ height: 10, width: '52%' }} />
+            <Skeleton style={{ height: 16, width: '64%', borderRadius: 999 }} />
+          </div>
+        ))}
+      </div>
+      {Array.from({ length: slots }).map((_, r) => (
+        <div
+          key={r}
+          style={{
+            display: 'grid',
+            gridTemplateColumns: `92px repeat(${rooms}, minmax(0, 1fr))`,
+            gap: 8,
+          }}
+        >
+          <Skeleton style={{ height: 46, borderRadius: 10 }} />
+          {Array.from({ length: rooms }).map((__, c) => (
+            <Skeleton key={c} style={{ height: 46, borderRadius: 10 }} />
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function ScheduleListSkeleton({ rows = 4 }: { rows?: number }) {
+  return (
+    <div className="public-schedule-list" role="status" aria-label="Memuat jadwal">
+      {Array.from({ length: rows }).map((_, idx) => (
+        <div key={idx} className="public-schedule-item" aria-hidden="true">
+          <Skeleton style={{ height: 58, borderRadius: 11 }} />
+          <div className="stack" style={{ gap: 8 }}>
+            <Skeleton style={{ height: 15, width: '58%' }} />
+            <div className="row" style={{ gap: 10 }}>
+              <Skeleton style={{ height: 11, width: 110 }} />
+              <Skeleton style={{ height: 11, width: 90 }} />
+            </div>
+          </div>
+          <div className="stack" style={{ gap: 6, alignItems: 'flex-end' }}>
+            <Skeleton style={{ height: 14, width: '68%' }} />
+            <Skeleton style={{ height: 11, width: '84%' }} />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function NotificationListSkeleton({ rows = 3 }: { rows?: number }) {
+  return (
+    <div className="stack" style={{ gap: 12, padding: '14px 16px' }} role="status" aria-label="Memuat notifikasi">
+      {Array.from({ length: rows }).map((_, i) => (
+        <div key={i} className="row" style={{ gap: 10, alignItems: 'flex-start' }} aria-hidden="true">
+          <Skeleton style={{ width: 8, height: 8, borderRadius: 999, marginTop: 5, flex: 'none' }} />
+          <div className="stack" style={{ gap: 6, flex: 1 }}>
+            <Skeleton style={{ height: 13, width: '62%' }} />
+            <Skeleton style={{ height: 11, width: '92%' }} />
+            <Skeleton style={{ height: 10, width: '34%' }} />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function AppShellSkeleton() {
+  return (
+    <div className="app-shell" role="status" aria-label="Memuat aplikasi Jadwalin FT">
+      <aside className="sidebar" aria-hidden="true">
+        <div className="sidebar-brand">
+          <img src="/logo.svg" alt="Logo Jadwalin FT" />
+          <div className="stack" style={{ gap: 6, flex: 1 }}>
+            <Skeleton className="skeleton-dark" style={{ height: 14, width: '70%' }} />
+            <Skeleton className="skeleton-dark" style={{ height: 10, width: '88%' }} />
+          </div>
+        </div>
+        <div className="stack" style={{ gap: 10, padding: '14px 4px', flex: 1 }}>
+          {Array.from({ length: 7 }).map((_, i) => (
+            <Skeleton key={i} className="skeleton-dark" style={{ height: 34, borderRadius: 10 }} />
+          ))}
+        </div>
+        <div className="sidebar-footer">
+          <Skeleton className="skeleton-dark" style={{ height: 52, borderRadius: 14 }} />
+        </div>
+      </aside>
+      <div className="main" aria-hidden="true">
+        <header className="topbar">
+          <Skeleton style={{ height: 20, width: 160, marginRight: 'auto' }} />
+          <Skeleton style={{ width: 36, height: 36, borderRadius: 10 }} />
+          <Skeleton style={{ width: 36, height: 36, borderRadius: 10 }} />
+          <Skeleton style={{ width: 120, height: 36, borderRadius: 12 }} />
+        </header>
+        <main className="content">
+          <div className="stack" style={{ gap: 20 }}>
+            <div className="stack" style={{ gap: 8 }}>
+              <Skeleton style={{ height: 26, width: 220 }} />
+              <Skeleton style={{ height: 14, width: '48%' }} />
+            </div>
+            <Skeleton style={{ height: 86, borderRadius: 20 }} />
+            <div className="stats-grid">
+              {Array.from({ length: 4 }).map((_, i) => (
+                <StatCardSkeleton key={i} />
+              ))}
+            </div>
+            <div className="grid grid-2-1">
+              <Skeleton style={{ height: 300, borderRadius: 20 }} />
+              <Skeleton style={{ height: 300, borderRadius: 20 }} />
+            </div>
+          </div>
+        </main>
+      </div>
     </div>
   );
 }

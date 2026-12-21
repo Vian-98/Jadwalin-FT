@@ -10,6 +10,7 @@ use App\Http\Controllers\Api\V1\LaporanController;
 use App\Http\Controllers\Api\V1\NotificationController;
 use App\Http\Controllers\Api\V1\PeriodeWarController;
 use App\Http\Controllers\Api\V1\ProdiController;
+use App\Http\Controllers\Api\V1\ProfileController;
 use App\Http\Controllers\Api\V1\PublicJadwalController;
 use App\Http\Controllers\Api\V1\RuanganController;
 use App\Http\Controllers\Api\V1\UserController;
@@ -25,6 +26,9 @@ Route::prefix('v1')->group(function () {
         Route::get('jadwal', [PublicJadwalController::class, 'jadwal']);
         Route::get('jadwal/export', [PublicJadwalController::class, 'exportJadwal']);
     });
+
+    // Foto profil (publik agar bisa dimuat tag <img> secara langsung)
+    Route::get('profile/photo/{user}', [ProfileController::class, 'showPhoto']);
 
     // ------------------------------------------------------------------
     // Auth
@@ -45,6 +49,10 @@ Route::prefix('v1')->group(function () {
     // Authenticated (semua role aktif)
     // ------------------------------------------------------------------
     Route::middleware(['auth:sanctum', 'active'])->group(function () {
+        // Profil & foto pengguna
+        Route::post('profile/photo', [ProfileController::class, 'uploadPhoto'])->middleware('throttle:20,1');
+        Route::delete('profile/photo', [ProfileController::class, 'deletePhoto'])->middleware('throttle:20,1');
+
         // Master read (semua role)
         Route::get('jurusan', [JurusanController::class, 'index']);
         Route::get('prodi', [ProdiController::class, 'index']);

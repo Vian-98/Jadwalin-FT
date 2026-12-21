@@ -35,6 +35,7 @@ import {
   Alert,
   Badge,
   Button,
+  CalendarGridSkeleton,
   EmptyState,
   Input,
   SectionCard,
@@ -90,10 +91,10 @@ const HARI_OPTIONS: { hari_ke: number; label: string }[] = [
 ];
 
 const SESI_OPTIONS: { key: SesiKey; label: string; hint: string }[] = [
+  { key: 'semua', label: 'Semua', hint: '07.30–19.10' },
   { key: 'pagi', label: 'Pagi', hint: '07.30–12.30' },
   { key: 'siang', label: 'Siang', hint: '12.30–16.40' },
   { key: 'sore', label: 'Sore', hint: '16.40–19.10' },
-  { key: 'semua', label: 'Semua', hint: '14 slot' },
 ];
 
 // Jam masuk kelas maksimal < 17:00 WIB (16:40 masih boleh masuk; 17:30 & 18:20 hanya lanjutan kelas)
@@ -151,7 +152,7 @@ export default function KalenderPage() {
   const [viewMode, setViewMode] = useState<ViewMode>('grid');
   const [filters, setFilters] = useState<Filters>({
     hari_ke: 1,
-    sesi: 'pagi',
+    sesi: 'semua',
     gedung_id: '',
     jurusan_id: userJurusanId,
     ruangan_id: '',
@@ -281,7 +282,7 @@ export default function KalenderPage() {
   const resetFilters = () => {
     setFilters({
       hari_ke: 1,
-      sesi: 'pagi',
+      sesi: 'semua',
       gedung_id: '',
       jurusan_id: userJurusanId || (jurusanList[0] ? String(jurusanList[0].id) : ''),
       ruangan_id: '',
@@ -435,7 +436,7 @@ export default function KalenderPage() {
               : 'Semua slot kosong dapat dipilih. Validator otomatis menjaga kuota 50% per ruangan untuk jurusan pemilik.'}
           </p>
         </div>
-        <div className="page-actions" style={{ gap: 10, flexWrap: 'wrap' }}>
+        <div className="page-actions">
           <div className="war-mode-tabs" role="tablist" aria-label="Mode tampilan kalender">
             <button
               type="button"
@@ -453,20 +454,9 @@ export default function KalenderPage() {
               className={cn('war-mode-tab', viewMode === 'quick' && 'active')}
               onClick={() => setViewMode('quick')}
             >
-              <Zap size={15} /> Cari Cepat (Quick War)
+              <Zap size={15} /> Cari Cepat
             </button>
           </div>
-
-          {dekanat && viewMode === 'grid' ? (
-            <button
-              type="button"
-              className={cn('btn', manageMode ? 'btn-primary' : 'btn-secondary')}
-              onClick={() => setManageMode((value) => !value)}
-              aria-pressed={manageMode}
-            >
-              <Settings2 size={16} /> {manageMode ? 'Mode Kelola Aktif' : 'Mode Kelola Slot'}
-            </button>
-          ) : null}
         </div>
       </div>
 
@@ -485,7 +475,7 @@ export default function KalenderPage() {
             subtitle="Pilih hari kuliah, jam masuk (< 17.00 WIB), dan durasi SKS — sistem langsung menyaring ruangan kosong yang lolos validator kuota."
           >
             <div className="stack" style={{ gap: 14 }}>
-              <div className="sesi-pills" role="group" aria-label="Pilih hari kuliah">
+              <div className="hari-pills" role="group" aria-label="Pilih hari kuliah">
                 {HARI_OPTIONS.map((h) => (
                   <button
                     key={h.hari_ke}
@@ -497,7 +487,7 @@ export default function KalenderPage() {
                   </button>
                 ))}
               </div>
-              <div className="toolbar" style={{ marginBottom: 0 }}>
+              <div className="quick-war-filters">
                 <Select
                   label="Jam Masuk (< 17.00)"
                   value={quickFilters.jam_mulai}
@@ -509,38 +499,37 @@ export default function KalenderPage() {
                     </option>
                   ))}
                 </Select>
-              <Select
-                label="Durasi"
-                value={String(quickFilters.jumlah_slot)}
-                onChange={(e) => setQuickFilters((p) => ({ ...p, jumlah_slot: Number(e.target.value) }))}
-              >
-                {[1, 2, 3, 4].map((n) => (
-                  <option key={n} value={n}>
-                    {n} SKS ({n * 50} menit)
-                  </option>
-                ))}
-              </Select>
-              <Input
-                label="Kapasitas min."
-                type="number"
-                min={0}
-                placeholder="mis. 40"
-                value={quickFilters.kapasitas_min}
-                onChange={(e) => setQuickFilters((p) => ({ ...p, kapasitas_min: e.target.value }))}
-                style={{ width: 120 }}
-              />
-              <Select
-                label="Jurusan"
-                value={quickFilters.jurusan_id}
-                onChange={(e) => setQuickFilters((p) => ({ ...p, jurusan_id: e.target.value }))}
-              >
-                <option value="">Semua jurusan</option>
-                {jurusanList.map((j) => (
-                  <option key={j.id} value={j.id}>
-                    {j.nama_singkat}
-                  </option>
-                ))}
-              </Select>
+                <Select
+                  label="Durasi"
+                  value={String(quickFilters.jumlah_slot)}
+                  onChange={(e) => setQuickFilters((p) => ({ ...p, jumlah_slot: Number(e.target.value) }))}
+                >
+                  {[1, 2, 3, 4].map((n) => (
+                    <option key={n} value={n}>
+                      {n} SKS ({n * 50} menit)
+                    </option>
+                  ))}
+                </Select>
+                <Input
+                  label="Kapasitas min."
+                  type="number"
+                  min={0}
+                  placeholder="mis. 40"
+                  value={quickFilters.kapasitas_min}
+                  onChange={(e) => setQuickFilters((p) => ({ ...p, kapasitas_min: e.target.value }))}
+                />
+                <Select
+                  label="Jurusan"
+                  value={quickFilters.jurusan_id}
+                  onChange={(e) => setQuickFilters((p) => ({ ...p, jurusan_id: e.target.value }))}
+                >
+                  <option value="">Semua jurusan</option>
+                  {jurusanList.map((j) => (
+                    <option key={j.id} value={j.id}>
+                      {j.nama_singkat}
+                    </option>
+                  ))}
+                </Select>
                 <Select
                   label="Gedung"
                   value={quickFilters.gedung_id}
@@ -568,7 +557,23 @@ export default function KalenderPage() {
             {quickQuery.isLoading ? (
               <div className="quick-war-grid">
                 {Array.from({ length: 6 }).map((_, idx) => (
-                  <Skeleton key={idx} style={{ height: 148, borderRadius: 16 }} />
+                  <div key={idx} className="quick-war-card" aria-hidden="true">
+                    <div className="stack" style={{ gap: 10 }}>
+                      <div className="row-between" style={{ gap: 8 }}>
+                        <div className="stack" style={{ gap: 6, flex: 1 }}>
+                          <Skeleton style={{ height: 16, width: '64%' }} />
+                          <Skeleton style={{ height: 12, width: '48%' }} />
+                        </div>
+                        <Skeleton style={{ height: 22, width: 78, borderRadius: 999 }} />
+                      </div>
+                      <div className="row" style={{ gap: 12 }}>
+                        <Skeleton style={{ height: 12, width: 70 }} />
+                        <Skeleton style={{ height: 12, width: 96 }} />
+                      </div>
+                      <Skeleton style={{ height: 11, width: '72%' }} />
+                    </div>
+                    <Skeleton style={{ height: 34, borderRadius: 11 }} />
+                  </div>
                 ))}
               </div>
             ) : !quickQuery.data?.periode ? (
@@ -659,10 +664,10 @@ export default function KalenderPage() {
         /* ========================= MODE JADWAL RINGKAS ========================= */
         <>
           <SectionCard>
-            <div className="stack" style={{ gap: 14 }}>
+            <div className="stack" style={{ gap: 12 }}>
               {/* Tab 6 Hari Kuliah (Jadwal Tetap 1 Semester) */}
               <div className="row-between" style={{ flexWrap: 'wrap', gap: 10 }}>
-                <div className="sesi-pills" role="tablist" aria-label="Pilih hari kuliah">
+                <div className="hari-pills" role="tablist" aria-label="Pilih hari kuliah">
                   {HARI_OPTIONS.map((h) => (
                     <button
                       key={h.hari_ke}
@@ -679,7 +684,7 @@ export default function KalenderPage() {
                 <Badge tone="info">Jadwal Tetap 1 Semester • Masuk &lt; 17.00 WIB</Badge>
               </div>
 
-              <div className="toolbar" style={{ marginBottom: 0 }}>
+              <div className="kalender-filters">
                 <Select
                   label="Jurusan"
                   value={filters.jurusan_id}
@@ -723,9 +728,8 @@ export default function KalenderPage() {
                   placeholder="mis. 40"
                   value={filters.kapasitas_min}
                   onChange={(event) => updateFilter({ kapasitas_min: event.target.value })}
-                  style={{ width: 115 }}
                 />
-                <Button variant="ghost" icon={RotateCcw} onClick={resetFilters}>
+                <Button variant="secondary" icon={RotateCcw} onClick={resetFilters} style={{ minHeight: 44 }}>
                   Reset
                 </Button>
               </div>
@@ -762,54 +766,44 @@ export default function KalenderPage() {
             </div>
           </SectionCard>
 
-          {payload?.periode ? (
-            <div className="card" style={{ padding: '14px 20px' }}>
-              <div className="row-between" style={{ flexWrap: 'wrap', gap: 12 }}>
-                <div className="row" style={{ gap: 12, flexWrap: 'wrap' }}>
-                  <span className="stat-icon" style={{ width: 38, height: 38 }}>
-                    <CalendarDays size={18} />
-                  </span>
-                  <div>
-                    <div style={{ fontWeight: 700, fontSize: 14.5 }}>
-                      Setiap Hari {payload.hari_label ?? hariLabelOf(filters.hari_ke)} — Jadwal 1 Semester
-                    </div>
-                    <div className="muted" style={{ fontSize: 12.5 }}>
-                      {payload.periode.nama} • Semester {payload.periode.semester} {payload.periode.tahun_akademik}
-                    </div>
-                  </div>
-                </div>
-                <div className="row-wrap" style={{ gap: 8 }}>
-                  <Badge tone={payload.periode.status === 'aktif' ? 'success' : 'info'} dot>
-                    Periode {payload.periode.status_label}
-                  </Badge>
-                  <Badge tone="gold">
-                    <ShieldCheck size={12} style={{ marginRight: 4 }} />
-                    Validator Kuota {payload.periode.persentase_lock}% / Ruang
-                  </Badge>
-                  {payload.periode.is_priority_cutoff_passed ? (
-                    <Badge tone="success">Batas Prioritas Lewat • Terbuka Penuh</Badge>
-                  ) : null}
-                  <Badge tone="default">{payload.rooms.length} ruangan</Badge>
-                </div>
-              </div>
-            </div>
-          ) : null}
-
           <SectionCard
-            title="Jadwal Ruangan"
+            title={`Jadwal Hari ${payload?.hari_label ?? hariLabelOf(filters.hari_ke)}`}
             subtitle={
-              payload
-                ? `${payload.rooms.length} ruangan • ${payload.times.length} slot sesi ${filters.sesi}`
+              payload?.periode
+                ? `${payload.periode.nama} • ${payload.rooms.length} ruangan • ${payload.times.length} slot (${filters.sesi === 'semua' ? 'semua sesi' : `sesi ${filters.sesi}`})`
                 : 'Memuat jadwal…'
+            }
+            actions={
+              <div className="row-wrap" style={{ gap: 8 }}>
+                {payload?.periode ? (
+                  <>
+                    <Badge tone={payload.periode.status === 'aktif' ? 'success' : 'info'} dot>
+                      {payload.periode.status_label}
+                    </Badge>
+                    <Badge tone="gold">
+                      <ShieldCheck size={12} style={{ marginRight: 4 }} />
+                      Kuota {payload.periode.persentase_lock}% / Ruang
+                    </Badge>
+                    {payload.periode.is_priority_cutoff_passed ? (
+                      <Badge tone="success">Terbuka Penuh</Badge>
+                    ) : null}
+                  </>
+                ) : null}
+                {dekanat ? (
+                  <button
+                    type="button"
+                    className={cn('btn btn-sm', manageMode ? 'btn-primary' : 'btn-secondary')}
+                    onClick={() => setManageMode((value) => !value)}
+                    aria-pressed={manageMode}
+                  >
+                    <Settings2 size={14} /> {manageMode ? 'Kelola Aktif' : 'Kelola Slot'}
+                  </button>
+                ) : null}
+              </div>
             }
           >
             {kalenderQuery.isLoading ? (
-              <div className="stack" style={{ gap: 12 }}>
-                <Skeleton style={{ height: 42, borderRadius: 12 }} />
-                {Array.from({ length: 6 }).map((_, index) => (
-                  <Skeleton key={index} style={{ height: 50, borderRadius: 12 }} />
-                ))}
-              </div>
+              <CalendarGridSkeleton rooms={5} slots={8} />
             ) : kalenderQuery.isError ? (
               <EmptyState
                 title="Gagal memuat kalender"
@@ -867,14 +861,14 @@ export default function KalenderPage() {
                                 {room.lantai}
                               </div>
                               {quota ? (
-                                <div className="row" style={{ gap: 4, flexWrap: 'wrap', marginTop: 4 }}>
+                                <div className="row" style={{ gap: 4, flexWrap: 'wrap', marginTop: 5 }}>
                                   {quota.is_open_overflow ? (
-                                    <span className="room-quota-pill quota-open">Terbuka Penuh</span>
+                                    <span className="room-quota-pill quota-open">Terbuka</span>
                                   ) : isOwnJurusan ? (
-                                    <span className="room-quota-pill">Jurusan Anda</span>
+                                    <span className="room-quota-pill">Pemilik</span>
                                   ) : quota.is_external_full ? (
                                     <span className="room-quota-pill quota-full">
-                                      Kuota Luar Penuh ({quota.used_external}/{quota.max_external})
+                                      Penuh {quota.used_external}/{quota.max_external}
                                     </span>
                                   ) : (
                                     <span className="room-quota-pill">
@@ -884,8 +878,7 @@ export default function KalenderPage() {
                                   {dekanat && payload.periode ? (
                                     <button
                                       type="button"
-                                      className="room-quota-pill"
-                                      style={{ cursor: 'pointer' }}
+                                      className="room-quota-pill room-quota-action"
                                       title="Atur batas kuota overflow ruangan ini"
                                       onClick={() =>
                                         setOverflowTarget({

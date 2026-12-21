@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 import { api } from '@/lib/api';
 import type { Booking, ProdiDashboard } from '@/lib/types';
-import { BookingStatusBadge, Button, EmptyState, SectionCard, Skeleton, StatCard } from '@/components/ui';
+import { BookingStatusBadge, Button, EmptyState, SectionCard, Skeleton, StatCard, StatCardSkeleton } from '@/components/ui';
 import { useAuthStore } from '@/stores/auth';
 import { formatDate, formatDateLong, formatNumber, formatTimeRange } from '@/lib/format';
 import WarBanner from '@/components/WarBanner';
@@ -96,9 +96,9 @@ export default function ProdiDashboardPage() {
       {isLoading ? (
         <>
           <Skeleton style={{ height: 88, borderRadius: 20 }} />
-          <div className="stats-grid">
+          <div className="stats-grid" style={{ marginBottom: 0 }}>
             {Array.from({ length: 4 }).map((_, index) => (
-              <Skeleton key={index} style={{ height: 132, borderRadius: 20 }} />
+              <StatCardSkeleton key={index} />
             ))}
           </div>
           <div className="grid grid-2-1">

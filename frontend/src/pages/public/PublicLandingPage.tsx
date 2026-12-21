@@ -1,24 +1,22 @@
-import { useMemo, useState, type FormEvent } from 'react';
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
   ArrowRight,
   Building2,
   CalendarDays,
-  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Clock3,
   DoorOpen,
   Download,
   FileText,
-  Filter,
   GraduationCap,
-  LayoutGrid,
   LockKeyhole,
   MapPin,
   RotateCcw,
   Search,
   ShieldCheck,
-  Sparkles,
   UserCheck,
 } from 'lucide-react';
 import { api } from '@/lib/api';
@@ -28,11 +26,11 @@ import type {
   PublicJadwalItem,
   PublicPeriode,
 } from '@/lib/types';
-import { Button, EmptyState, Input, Pagination, Select, Skeleton, ThemeToggle } from '@/components/ui';
+import { Button, EmptyState, Input, Pagination, ScheduleListSkeleton, Select, Skeleton, ThemeToggle } from '@/components/ui';
 import { formatDate, formatDateLong, formatNumber } from '@/lib/format';
 import { useAuthStore } from '@/stores/auth';
 
-interface AppliedFilters {
+interface ScheduleFilters {
   hari_ke: string;
   gedung_id: string;
   jurusan_id: string;
@@ -40,7 +38,7 @@ interface AppliedFilters {
   ruangan_id: string;
 }
 
-const emptyFilters: AppliedFilters = {
+const emptyFilters: ScheduleFilters = {
   hari_ke: '',
   gedung_id: '',
   jurusan_id: '',
@@ -48,11 +46,26 @@ const emptyFilters: AppliedFilters = {
   ruangan_id: '',
 };
 
+const DAYS = [
+  { value: '', label: 'Semua' },
+  { value: '1', label: 'Senin' },
+  { value: '2', label: 'Selasa' },
+  { value: '3', label: 'Rabu' },
+  { value: '4', label: 'Kamis' },
+  { value: '5', label: 'Jumat' },
+  { value: '6', label: 'Sabtu' },
+] as const;
+
 export default function PublicLandingPage() {
   const status = useAuthStore((state) => state.status);
-  const [draft, setDraft] = useState<AppliedFilters>(emptyFilters);
-  const [applied, setApplied] = useState<AppliedFilters>(emptyFilters);
+  const [activeTab, setActiveTab] = useState<'jadwal' | 'ruangan'>('jadwal');
+  const [filters, setFilters] = useState<ScheduleFilters>(emptyFilters);
   const [page, setPage] = useState(1);
+  const [exporting, setExporting] = useState<'csv' | 'pdf' | null>(null);
+
+  const [dirJurusanId, setDirJurusanId] = useState('');
+  const [dirSearch, setDirSearch] = useState('');
+  const [showAllRooms, setShowAllRooms] = useState(false);
 
   const periodeQuery = useQuery({
     queryKey: ['public', 'periode-aktif'],
@@ -74,11 +87,11 @@ export default function PublicLandingPage() {
 
   const params = useMemo(() => {
     const query: Record<string, string | number> = { page };
-    Object.entries(applied).forEach(([key, value]) => {
+    Object.entries(filters).forEach(([key, value]) => {
       if (value) query[key] = value;
     });
     return query;
-  }, [applied, page]);
+  }, [filters, page]);
 
   const jadwalQuery = useQuery({
     queryKey: ['public', 'jadwal', params],
@@ -87,7 +100,6 @@ export default function PublicLandingPage() {
       return {
         items: res.data.data as PublicJadwalItem[],
         meta: (res.data.meta ?? null) as PaginationMeta | null,
-        message: res.data.message as string,
       };
     },
     placeholderData: (previous) => previous,
@@ -97,43 +109,113 @@ export default function PublicLandingPage() {
   const options = optionsQuery.data;
   const items = jadwalQuery.data?.items ?? [];
   const meta = jadwalQuery.data?.meta ?? null;
+  const hasActiveFilters = Object.values(filters).some(Boolean);
+
+  const updateFilter = (patch: Partial<ScheduleFilters>) => {
+    setFilters((prev) => ({ ...prev, ...patch }));
+    setPage(1);
+  };
+
+  const resetFilters = () => {
+    setFilters(emptyFilters);
+    setPage(1);
+  };
 
   const filteredRuangan = useMemo(() => {
     if (!options) return [];
     return options.ruangan.filter((room) => {
-      if (draft.gedung_id && String(room.gedung_id) !== draft.gedung_id) return false;
-      if (draft.jurusan_id && String(room.jurusan_id) !== draft.jurusan_id) return false;
+      if (filters.gedung_id && String(room.gedung_id) !== filters.gedung_id) return false;
+      if (filters.jurusan_id && String(room.jurusan_id) !== filters.jurusan_id) return false;
       return true;
     });
-  }, [options, draft.gedung_id, draft.jurusan_id]);
+  }, [options, filters.gedung_id, filters.jurusan_id]);
 
   const filteredProdi = useMemo(() => {
     if (!options) return [];
-    return options.prodi.filter((prodi) => !draft.jurusan_id || String(prodi.jurusan_id) === draft.jurusan_id);
-  }, [options, draft.jurusan_id]);
+    return options.prodi.filter(
+      (prodi) => !filters.jurusan_id || String(prodi.jurusan_id) === filters.jurusan_id
+    );
+  }, [options, filters.jurusan_id]);
 
-  const submitFilters = (event: FormEvent) => {
-    event.preventDefault();
+  const gedungMap = useMemo(() => {
+    const map = new Map<number, string>();
+    options?.gedung.forEach((g) => map.set(g.id, g.nama));
+    return map;
+  }, [options]);
+
+  const jurusanMap = useMemo(() => {
+    const map = new Map<number, { nama: string; singkat: string }>();
+    options?.jurusan.forEach((j) => map.set(j.id, { nama: j.nama, singkat: j.nama_singkat }));
+    return map;
+  }, [options]);
+
+  // Sebaran nyata ruangan per jurusan dari API (diurutkan terbanyak)
+  const jurusanDistribution = useMemo(() => {
+    if (!options) return [];
+    const counts = new Map<number, number>();
+    options.ruangan.forEach((room) => {
+      counts.set(room.jurusan_id, (counts.get(room.jurusan_id) ?? 0) + 1);
+    });
+    const list = options.jurusan.map((j) => ({
+      id: j.id,
+      nama: j.nama_singkat || j.nama,
+      fullNama: j.nama,
+      count: counts.get(j.id) ?? 0,
+    }));
+    list.sort((a, b) => b.count - a.count);
+    const max = Math.max(...list.map((i) => i.count), 1);
+    return list.map((item) => ({ ...item, pct: Math.round((item.count / max) * 100) }));
+  }, [options]);
+
+  const directoryRooms = useMemo(() => {
+    if (!options) return [];
+    const q = dirSearch.trim().toLowerCase();
+    return options.ruangan.filter((room) => {
+      if (dirJurusanId && String(room.jurusan_id) !== dirJurusanId) return false;
+      if (q) {
+        const gedungNama = gedungMap.get(room.gedung_id)?.toLowerCase() ?? '';
+        const jurusanNama = jurusanMap.get(room.jurusan_id)?.nama.toLowerCase() ?? '';
+        return (
+          room.nama.toLowerCase().includes(q) ||
+          room.kode.toLowerCase().includes(q) ||
+          gedungNama.includes(q) ||
+          jurusanNama.includes(q)
+        );
+      }
+      return true;
+    });
+  }, [options, dirJurusanId, dirSearch, gedungMap, jurusanMap]);
+
+  const visibleRooms = showAllRooms ? directoryRooms : directoryRooms.slice(0, 12);
+
+  const openWorkspace = (tab: 'jadwal' | 'ruangan') => {
+    setActiveTab(tab);
+    document.getElementById('workspace')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  const selectJurusanFromLiveCard = (jurusanId: number) => {
+    setDirJurusanId(String(jurusanId));
+    setShowAllRooms(false);
+    openWorkspace('ruangan');
+  };
+
+  const inspectRoomSchedule = (roomId: number, jurusanId: number, gedungId: number) => {
+    setFilters({
+      hari_ke: '',
+      jurusan_id: String(jurusanId),
+      gedung_id: String(gedungId),
+      prodi_id: '',
+      ruangan_id: String(roomId),
+    });
     setPage(1);
-    setApplied(draft);
+    openWorkspace('jadwal');
   };
 
-  const resetFilters = () => {
-    setDraft(emptyFilters);
-    setApplied(emptyFilters);
-    setPage(1);
-  };
-
-  const scrollToSchedule = () => {
-    document.getElementById('jadwal')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  };
-
-  const [exporting, setExporting] = useState<'csv' | 'pdf' | null>(null);
-  const handlePublicExport = async (format: 'csv' | 'pdf') => {
+  const handleExport = async (format: 'csv' | 'pdf') => {
     setExporting(format);
     try {
       const exportParams: Record<string, string> = { format };
-      Object.entries(applied).forEach(([key, value]) => {
+      Object.entries(filters).forEach(([key, value]) => {
         if (value) exportParams[key] = value;
       });
       const res = await api.get('/public/jadwal/export', { params: exportParams, responseType: 'blob' });
@@ -150,219 +232,180 @@ export default function PublicLandingPage() {
     }
   };
 
+  const totalRuangan = periode?.jumlah_ruangan ?? options?.ruangan.length ?? 55;
+  const totalJurusan = options?.jurusan.length ?? 7;
+  const totalProdi = options?.prodi.length ?? 18;
+
   return (
     <div className="public-page">
+      {/* ── Topbar Bersih ────────────────────────────────────────────────── */}
       <header className="public-nav">
         <div className="public-container public-nav-inner">
           <Link to="/" className="public-brand">
             <img src="/logo.svg" alt="Logo Jadwalin FT" />
-            <div>
-              <div className="public-brand-title">Jadwalin FT</div>
-              <div className="public-brand-sub">Fakultas Teknik Universitas Lampung</div>
-            </div>
+            <span className="public-brand-title">Jadwalin FT</span>
+            <span className="public-brand-sep" aria-hidden="true" />
+            <span className="public-brand-sub">Fakultas Teknik Unila</span>
           </Link>
-          <nav className="public-nav-links" aria-label="Navigasi halaman publik">
-            <a href="#jadwal" className="public-nav-link hide-mobile">
-              Jadwal Ruangan
-            </a>
-            <a href="#alur" className="public-nav-link hide-mobile">
-              Alur Pemesanan
-            </a>
+
+          <div className="public-nav-right">
+            <button type="button" className="public-nav-link" onClick={() => openWorkspace('jadwal')}>
+              Jadwal
+            </button>
+            <button type="button" className="public-nav-link" onClick={() => openWorkspace('ruangan')}>
+              Ruangan
+            </button>
             <ThemeToggle />
-            {status === 'authenticated' ? (
-              <Link to="/app" className="btn btn-primary btn-sm">
-                Buka Dashboard <ArrowRight size={15} />
-              </Link>
-            ) : (
-              <Link to="/login" className="btn btn-secondary btn-sm">
-                Masuk
-              </Link>
-            )}
-          </nav>
+            <Link to={status === 'authenticated' ? '/app' : '/login'} className="btn btn-primary btn-sm">
+              {status === 'authenticated' ? 'Dashboard' : 'Masuk'} <ArrowRight size={14} />
+            </Link>
+          </div>
         </div>
       </header>
 
+      {/* ── Hero Berwarna Biru-Emas + Data Nyata 7 Jurusan (Tanpa Decoy) ── */}
       <section className="public-hero">
         <div className="public-container public-hero-grid">
           <div>
-            <div className="public-eyebrow">
-              <span className="pulse-dot" />
-              {periode
-                ? `Periode aktif: ${periode.nama} • ${periode.semester} ${periode.tahun_akademik}`
-                : 'Sistem Penjadwalan Ruangan Fakultas Teknik Unila'}
+            <div className="public-hero-badge">
+              <span className="public-hero-badge-dot" />
+              {periodeQuery.isLoading ? (
+                <Skeleton className="skeleton-dark" style={{ width: 170, height: 12 }} />
+              ) : periode ? (
+                `${periode.nama}`
+              ) : (
+                'Portal Resmi Penjadwalan Ruang Kuliah FT Unila'
+              )}
             </div>
+
             <h1>
-              Jadwal ruangan <em>Fakultas Teknik</em> dalam satu pintu.
+              Portal Jadwal Ruang Kuliah <span>Fakultas Teknik Unila</span>
             </h1>
+
             <p className="public-hero-desc">
-              Pantau ketersediaan dan jadwal penggunaan ruangan secara transparan, lalu ajukan pemesanan cepat melalui
-              akun Program Studi Anda pada periode War yang sedang berlangsung.
+              Cek jadwal tetap 1 semester lengkap dengan nama dosen pengampu dan kapasitas ruangan, atau masuk sebagai
+              Staf Program Studi untuk melakukan War ruangan.
             </p>
+
             <div className="public-hero-actions">
-              <Button size="lg" icon={Search} onClick={scrollToSchedule}>
-                Lihat Jadwal Ruangan
-              </Button>
-              <Link to={status === 'authenticated' ? '/app' : '/login'} className="btn btn-secondary btn-lg">
-                <LockKeyhole size={16} />
-                {status === 'authenticated' ? 'Buka Dashboard' : 'Masuk untuk Memesan'}
+              <button type="button" className="public-btn-gold" onClick={() => openWorkspace('jadwal')}>
+                <Search size={16} />
+                Cari Jadwal Kuliah
+              </button>
+              <Link to={status === 'authenticated' ? '/app' : '/login'} className="public-btn-outline-light">
+                <LockKeyhole size={15} />
+                {status === 'authenticated' ? 'Buka Dashboard' : 'Masuk Pengelola'}
               </Link>
+            </div>
+
+            <div className="public-hero-rules">
+              <span>
+                <Clock3 size={14} />
+                Senin–Sabtu • Masuk &lt; 17.00 WIB
+              </span>
+              <span>
+                <ShieldCheck size={14} />
+                Proteksi kuota 50% pemilik ruang
+              </span>
+              <span>
+                <FileText size={14} />
+                Ekspor CSV &amp; PDF
+              </span>
             </div>
           </div>
 
-          <div className="public-hero-panel" aria-label="Ringkasan sistem Jadwalin FT">
-            <div className="public-hero-panel-head">
+          {/* Panel Data Nyata: Sebaran Ruang Kelas per Jurusan (Klik langsung filter!) */}
+          <div className="public-live-card" aria-label="Sebaran ruang kelas aktif Fakultas Teknik Unila">
+            <div className="public-live-head">
               <div>
-                <div className="public-hero-panel-title">Ringkasan Operasional</div>
-                <div className="public-hero-panel-sub">
-                  {periode ? `${periode.semester} ${periode.tahun_akademik}` : 'Fakultas Teknik Universitas Lampung'}
+                <div className="public-live-title">Sebaran Ruang Kelas Aktif</div>
+                <div className="public-live-sub">
+                  {totalJurusan} Jurusan • {totalProdi} Program Studi (klik jurusan untuk lihat ruang)
                 </div>
               </div>
-              <span className="public-hero-panel-pill">
-                <ShieldCheck size={13} /> Validator 50%
-              </span>
+              <span className="public-live-total">{formatNumber(totalRuangan)} Ruang</span>
             </div>
 
-            <div className="public-hero-metrics">
-              <div className="public-hero-metric">
-                <div className="public-hero-metric-val">{periode ? formatNumber(periode.jumlah_ruangan) : '56'}</div>
-                <div className="public-hero-metric-lbl">Ruangan aktif 7 jurusan</div>
+            {optionsQuery.isLoading ? (
+              <div className="public-jurusan-bars">
+                {Array.from({ length: 7 }).map((_, i) => (
+                  <div key={i} className="public-jbar-btn" style={{ cursor: 'default' }} aria-hidden="true">
+                    <Skeleton className="skeleton-dark" style={{ height: 12, width: '78%' }} />
+                    <Skeleton className="skeleton-dark" style={{ height: 8, borderRadius: 999 }} />
+                    <Skeleton className="skeleton-dark" style={{ height: 12, width: '82%' }} />
+                  </div>
+                ))}
               </div>
-              <div className="public-hero-metric">
-                <div className="public-hero-metric-val mono">
-                  {periode ? `${periode.slot_per_hari} slot` : '14 slot'}
-                </div>
-                <div className="public-hero-metric-lbl">50 menit/SKS • 07.30–19.10</div>
+            ) : (
+              <div className="public-jurusan-bars">
+                {jurusanDistribution.map((j) => (
+                  <button
+                    key={j.id}
+                    type="button"
+                    className="public-jbar-btn"
+                    title={`Lihat ${j.count} ruang kelas ${j.fullNama}`}
+                    onClick={() => selectJurusanFromLiveCard(j.id)}
+                  >
+                    <span className="public-jbar-name">{j.nama}</span>
+                    <span className="public-jbar-track">
+                      <span className="public-jbar-fill" style={{ width: `${j.pct}%`, display: 'block' }} />
+                    </span>
+                    <span className="public-jbar-val">{j.count} ruang</span>
+                  </button>
+                ))}
               </div>
-              <div className="public-hero-metric">
-                <div className="public-hero-metric-val">50%</div>
-                <div className="public-hero-metric-lbl">Jatah aman jurusan pemilik</div>
-              </div>
-              <div className="public-hero-metric">
-                <div className="public-hero-metric-val">Real-time</div>
-                <div className="public-hero-metric-lbl">Anti bentrok saat War</div>
-              </div>
-            </div>
+            )}
 
-            <div className="public-hero-panel-note">
-              <ShieldCheck size={16} style={{ flex: 'none', color: '#f3d999', marginTop: 2 }} />
+            <div className="public-live-foot">
               <span>
-                Semua slot kosong tampil bersih tanpa penguncian jam kaku. Validator otomatis menjaga kuota 50% per
-                ruangan untuk jurusan pemilik.
+                {periode
+                  ? `Berlaku: ${formatDateLong(periode.tanggal_berlaku_mulai)} – ${formatDateLong(periode.tanggal_berlaku_akhir)}`
+                  : 'Ruang kelas perkuliahan (non-laboratorium)'}
               </span>
+              <span>{periode ? `${periode.slot_per_hari} sesi/hari` : '14 sesi/hari'}</span>
             </div>
           </div>
         </div>
       </section>
 
-      <section className="public-section" id="jadwal">
+      {/* ── Workspace Publik: 1 Panel Terpadu (Tab Jadwal / Tab Ruangan) ─── */}
+      <main className="public-workspace" id="workspace">
         <div className="public-container">
-          <div className="public-section-head">
-            <div>
-              <h2 className="public-section-title">Jadwal Penggunaan Ruangan</h2>
-              <p className="public-section-desc">
-                {periode
-                  ? `Menampilkan jadwal terkonfirmasi pada periode ${periode.nama} (${formatDateLong(periode.tanggal_berlaku_mulai)} – ${formatDateLong(periode.tanggal_berlaku_akhir)}).`
-                  : 'Jadwal akan tampil setelah Staff Dekanat mengaktifkan periode War.'}
-              </p>
+          <div className="public-ws-header">
+            <div className="public-seg" role="tablist" aria-label="Pilih tampilan publik">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === 'jadwal'}
+                className={`public-seg-btn ${activeTab === 'jadwal' ? 'is-active' : ''}`}
+                onClick={() => setActiveTab('jadwal')}
+              >
+                <CalendarDays size={15} />
+                Jadwal Kuliah
+                {meta ? <span className="public-seg-count">{formatNumber(meta.total)}</span> : null}
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === 'ruangan'}
+                className={`public-seg-btn ${activeTab === 'ruangan' ? 'is-active' : ''}`}
+                onClick={() => setActiveTab('ruangan')}
+              >
+                <DoorOpen size={15} />
+                Daftar Ruangan
+                <span className="public-seg-count">{formatNumber(totalRuangan)}</span>
+              </button>
             </div>
-            {periode ? (
-              <span className="badge badge-success badge-lg">
-                <span className="badge-dot" />
-                Periode {periode.semester} {periode.tahun_akademik}
-              </span>
-            ) : null}
-          </div>
 
-          <div className="public-schedule">
-            <form onSubmit={submitFilters} aria-label="Filter jadwal">
-              <div className="public-filter-grid">
-                <Select
-                  label="Hari Kuliah"
-                  value={draft.hari_ke}
-                  onChange={(event) => setDraft({ ...draft, hari_ke: event.target.value })}
-                >
-                  <option value="">Semua hari (Senin–Sabtu)</option>
-                  <option value="1">Senin</option>
-                  <option value="2">Selasa</option>
-                  <option value="3">Rabu</option>
-                  <option value="4">Kamis</option>
-                  <option value="5">Jumat</option>
-                  <option value="6">Sabtu</option>
-                </Select>
-                <Select
-                  label="Gedung"
-                  value={draft.gedung_id}
-                  onChange={(event) => setDraft({ ...draft, gedung_id: event.target.value, ruangan_id: '' })}
-                >
-                  <option value="">Semua gedung</option>
-                  {options?.gedung.map((gedung) => (
-                    <option key={gedung.id} value={gedung.id}>
-                      {gedung.nama}
-                    </option>
-                  ))}
-                </Select>
-                <Select
-                  label="Jurusan"
-                  value={draft.jurusan_id}
-                  onChange={(event) =>
-                    setDraft({ ...draft, jurusan_id: event.target.value, prodi_id: '', ruangan_id: '' })
-                  }
-                >
-                  <option value="">Semua jurusan</option>
-                  {options?.jurusan.map((jurusan) => (
-                    <option key={jurusan.id} value={jurusan.id}>
-                      {jurusan.nama}
-                    </option>
-                  ))}
-                </Select>
-                <Select
-                  label="Program Studi"
-                  value={draft.prodi_id}
-                  onChange={(event) => setDraft({ ...draft, prodi_id: event.target.value })}
-                >
-                  <option value="">Semua prodi</option>
-                  {filteredProdi.map((prodi) => (
-                    <option key={prodi.id} value={prodi.id}>
-                      {prodi.jenjang} {prodi.nama}
-                    </option>
-                  ))}
-                </Select>
-                <Select
-                  label="Ruangan"
-                  value={draft.ruangan_id}
-                  onChange={(event) => setDraft({ ...draft, ruangan_id: event.target.value })}
-                  fieldClassName="span-2"
-                >
-                  <option value="">Semua ruangan</option>
-                  {filteredRuangan.map((room) => (
-                    <option key={room.id} value={room.id}>
-                      {room.nama} — {room.kode} ({room.kapasitas} kursi)
-                    </option>
-                  ))}
-                </Select>
-                <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end' }}>
-                  <Button type="submit" icon={Filter} loading={jadwalQuery.isFetching}>
-                    Terapkan
-                  </Button>
-                  <Button type="button" variant="ghost" icon={RotateCcw} onClick={resetFilters}>
-                    Reset
-                  </Button>
-                </div>
-              </div>
-            </form>
-
-            <div className="public-filter-actions">
-              <span className="muted" style={{ fontSize: 13 }}>
-                {meta ? `${formatNumber(meta.total)} jadwal tetap 1 semester ditemukan` : 'Memuat jadwal…'}
-              </span>
-              <div className="row-wrap" style={{ gap: 8, alignItems: 'center' }}>
+            {activeTab === 'jadwal' ? (
+              <div className="row-wrap" style={{ gap: 8 }}>
                 <Button
                   type="button"
                   variant="secondary"
                   size="sm"
                   icon={Download}
                   loading={exporting === 'csv'}
-                  onClick={() => handlePublicExport('csv')}
+                  onClick={() => handleExport('csv')}
                 >
                   Unduh CSV
                 </Button>
@@ -372,166 +415,350 @@ export default function PublicLandingPage() {
                   size="sm"
                   icon={FileText}
                   loading={exporting === 'pdf'}
-                  onClick={() => handlePublicExport('pdf')}
+                  onClick={() => handleExport('pdf')}
                 >
                   Unduh PDF
                 </Button>
               </div>
-            </div>
-
-            {jadwalQuery.isLoading ? (
-              <div className="public-schedule-list">
-                {Array.from({ length: 4 }).map((_, index) => (
-                  <div key={index} className="public-schedule-item">
-                    <Skeleton style={{ height: 64, borderRadius: 12 }} />
-                    <div className="stack" style={{ gap: 8 }}>
-                      <Skeleton style={{ height: 16, width: '60%' }} />
-                      <Skeleton style={{ height: 12, width: '40%' }} />
-                    </div>
-                    <Skeleton style={{ height: 16, width: '70%' }} />
-                  </div>
-                ))}
+            ) : (
+              <div className="public-rooms-search">
+                <Input
+                  icon={Search}
+                  placeholder="Cari nama ruang atau gedung…"
+                  value={dirSearch}
+                  onChange={(event) => setDirSearch(event.target.value)}
+                  aria-label="Cari ruangan"
+                />
               </div>
-            ) : jadwalQuery.isError ? (
-              <EmptyState
-                title="Gagal memuat jadwal"
-                description="Terjadi kendala saat menghubungi server. Silakan muat ulang halaman atau coba beberapa saat lagi."
-                action={
-                  <Button variant="secondary" onClick={() => jadwalQuery.refetch()}>
-                    Coba lagi
-                  </Button>
-                }
-              />
-            ) : items.length === 0 ? (
-              <EmptyState
-                icon={CalendarDays}
-                title={periode ? 'Belum ada jadwal yang sesuai' : 'Belum ada periode jadwal aktif'}
-                description={
-                  periode
-                    ? 'Tidak ada booking terkonfirmasi yang cocok dengan filter Anda. Coba ubah atau reset filter.'
-                    : 'Jadwal penggunaan ruangan akan tampil di sini setelah periode War diaktifkan oleh Staff Dekanat.'
-                }
-              />
+            )}
+          </div>
+
+          <div className="public-ws-card">
+            {activeTab === 'jadwal' ? (
+              <>
+                <div className="public-toolbar">
+                  <div className="public-pill-row" role="tablist" aria-label="Pilih hari">
+                    {DAYS.map((day) => (
+                      <button
+                        key={day.value || 'all'}
+                        type="button"
+                        role="tab"
+                        aria-selected={filters.hari_ke === day.value}
+                        className={`public-pill ${filters.hari_ke === day.value ? 'is-active' : ''}`}
+                        onClick={() => updateFilter({ hari_ke: day.value })}
+                      >
+                        {day.label}
+                      </button>
+                    ))}
+                  </div>
+                  {hasActiveFilters ? (
+                    <Button type="button" variant="ghost" size="sm" icon={RotateCcw} onClick={resetFilters}>
+                      Reset
+                    </Button>
+                  ) : null}
+                </div>
+
+                <div className="public-filter-row" aria-label="Filter jadwal">
+                  <Select
+                    label="Jurusan"
+                    value={filters.jurusan_id}
+                    onChange={(event) =>
+                      updateFilter({ jurusan_id: event.target.value, prodi_id: '', ruangan_id: '' })
+                    }
+                  >
+                    <option value="">Semua jurusan</option>
+                    {options?.jurusan.map((jurusan) => (
+                      <option key={jurusan.id} value={jurusan.id}>
+                        {jurusan.nama}
+                      </option>
+                    ))}
+                  </Select>
+
+                  <Select
+                    label="Gedung"
+                    value={filters.gedung_id}
+                    onChange={(event) => updateFilter({ gedung_id: event.target.value, ruangan_id: '' })}
+                  >
+                    <option value="">Semua gedung</option>
+                    {options?.gedung.map((gedung) => (
+                      <option key={gedung.id} value={gedung.id}>
+                        {gedung.nama}
+                      </option>
+                    ))}
+                  </Select>
+
+                  <Select
+                    label="Program Studi"
+                    value={filters.prodi_id}
+                    onChange={(event) => updateFilter({ prodi_id: event.target.value })}
+                  >
+                    <option value="">Semua prodi</option>
+                    {filteredProdi.map((prodi) => (
+                      <option key={prodi.id} value={prodi.id}>
+                        {prodi.jenjang} {prodi.nama}
+                      </option>
+                    ))}
+                  </Select>
+
+                  <Select
+                    label="Ruangan"
+                    value={filters.ruangan_id}
+                    onChange={(event) => updateFilter({ ruangan_id: event.target.value })}
+                  >
+                    <option value="">Semua ruangan</option>
+                    {filteredRuangan.map((room) => (
+                      <option key={room.id} value={room.id}>
+                        {room.nama} ({room.kapasitas} kursi)
+                      </option>
+                    ))}
+                  </Select>
+                </div>
+
+                <div className="public-status-bar">
+                  <span>
+                    {jadwalQuery.isFetching && !jadwalQuery.isLoading
+                      ? 'Memperbarui jadwal…'
+                      : meta
+                        ? `${formatNumber(meta.total)} jadwal terkonfirmasi`
+                        : 'Memuat jadwal…'}
+                  </span>
+                  {periode ? <span>Periode: {periode.nama}</span> : null}
+                </div>
+
+                <div className="public-ws-body">
+                  {jadwalQuery.isLoading ? (
+                    <ScheduleListSkeleton rows={4} />
+                  ) : jadwalQuery.isError ? (
+                    <EmptyState
+                      title="Gagal memuat jadwal"
+                      description="Terjadi kendala saat menghubungi server."
+                      action={
+                        <Button variant="secondary" size="sm" onClick={() => jadwalQuery.refetch()}>
+                          Coba Lagi
+                        </Button>
+                      }
+                    />
+                  ) : items.length === 0 ? (
+                    <div className="public-empty">
+                      <div className="public-empty-icon">
+                        <CalendarDays size={20} />
+                      </div>
+                      <h3>{hasActiveFilters ? 'Tidak ada jadwal yang cocok' : 'Belum ada jadwal terkonfirmasi'}</h3>
+                      <p>
+                        {hasActiveFilters
+                          ? 'Coba ubah pilihan hari, jurusan, atau ruangan untuk melihat jadwal lain.'
+                          : 'Jadwal kuliah akan tampil otomatis di sini setelah program studi melakukan pemesanan ruangan.'}
+                      </p>
+                      <div className="public-empty-actions">
+                        {hasActiveFilters ? (
+                          <Button variant="secondary" size="sm" icon={RotateCcw} onClick={resetFilters}>
+                            Reset Filter
+                          </Button>
+                        ) : (
+                          <>
+                            <Button
+                              variant="secondary"
+                              size="sm"
+                              icon={DoorOpen}
+                              onClick={() => setActiveTab('ruangan')}
+                            >
+                              Lihat {formatNumber(totalRuangan)} Ruangan
+                            </Button>
+                            <Link
+                              to={status === 'authenticated' ? '/app/kalender' : '/login'}
+                              className="btn btn-primary btn-sm"
+                            >
+                              {status === 'authenticated' ? 'Buka Kalender War' : 'Masuk Pengelola'}
+                            </Link>
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  ) : (
+                    <>
+                      <div className="public-schedule-list">
+                        {items.map((item) => (
+                          <article key={item.id} className="public-schedule-item">
+                            <div className="public-date-block">
+                              <div className="public-date-day">
+                                {item.hari_label ?? formatDate(item.tanggal, 'EEEE')}
+                              </div>
+                              <div className="public-date-time">
+                                {item.jam_mulai}–{item.jam_selesai}
+                              </div>
+                            </div>
+
+                            <div style={{ minWidth: 0 }}>
+                              <div className="public-item-title">{item.nama_kegiatan}</div>
+                              <div className="public-item-meta">
+                                {item.nama_dosen ? (
+                                  <span className="public-item-lecturer">
+                                    <GraduationCap size={13} />
+                                    {item.nama_dosen}
+                                  </span>
+                                ) : null}
+                                <span>
+                                  <UserCheck size={13} />
+                                  {item.prodi ? `${item.prodi.jenjang} ${item.prodi.nama}` : 'Prodi'}
+                                </span>
+                                {item.prodi?.jurusan_nama ? (
+                                  <span>
+                                    <Building2 size={13} />
+                                    {item.prodi.jurusan_nama}
+                                  </span>
+                                ) : null}
+                              </div>
+                            </div>
+
+                            <div className="public-item-room">
+                              <div className="public-item-room-name">{item.ruangan?.nama ?? 'Ruangan'}</div>
+                              <div className="public-item-room-meta">
+                                <MapPin size={12} style={{ display: 'inline', verticalAlign: '-2px', marginRight: 3 }} />
+                                {item.ruangan?.gedung?.nama ?? '-'} • {item.ruangan?.kapasitas ?? '-'} kursi
+                              </div>
+                            </div>
+                          </article>
+                        ))}
+                      </div>
+                      <Pagination meta={meta} onPageChange={setPage} />
+                    </>
+                  )}
+                </div>
+              </>
             ) : (
               <>
-                <div className="public-schedule-list">
-                  {items.map((item) => (
-                    <article key={item.id} className="public-schedule-item">
-                      <div className="public-date-block">
-                        <div className="public-date-month">Setiap</div>
-                        <div className="public-date-day" style={{ fontSize: 16 }}>
-                          {item.hari_label ?? formatDate(item.tanggal, 'EEE')}
-                        </div>
-                        <div className="public-date-time">
-                          {item.jam_mulai}–{item.jam_selesai}
-                        </div>
-                      </div>
-                      <div style={{ minWidth: 0 }}>
-                        <div className="public-item-title">{item.nama_kegiatan}</div>
-                        <div className="public-item-meta">
-                          {item.nama_dosen ? (
-                            <span style={{ color: 'var(--text-primary)', fontWeight: 600 }}>
-                              <GraduationCap size={14} />
-                              {item.nama_dosen}
-                            </span>
-                          ) : null}
-                          <span>
-                            <UserCheck size={14} />
-                            {item.prodi ? `${item.prodi.jenjang} ${item.prodi.nama}` : 'Prodi tidak diketahui'}
-                          </span>
-                          {item.prodi?.jurusan_nama ? (
-                            <span>
-                              <Building2 size={14} />
-                              {item.prodi.jurusan_nama}
-                            </span>
-                          ) : null}
-                          <span>
-                            <Clock3 size={14} />
-                            {item.jumlah_slot} slot • {formatDate(item.tanggal, 'EEEE, dd MMM yyyy')}
-                          </span>
-                        </div>
-                      </div>
-                      <div className="public-item-room">
-                        <div className="public-item-room-name">
-                          {item.ruangan?.nama ?? 'Ruangan'}
-                        </div>
-                        <div className="public-item-room-meta">
-                          <MapPin size={12} style={{ display: 'inline', verticalAlign: '-2px', marginRight: 4 }} />
-                          {item.ruangan?.gedung?.nama ?? '-'} • {item.ruangan?.kode ?? '-'} • Kapasitas{' '}
-                          {item.ruangan?.kapasitas ?? '-'}
-                        </div>
-                      </div>
-                    </article>
-                  ))}
+                <div className="public-toolbar">
+                  <div className="public-pill-row" role="group" aria-label="Saring ruangan menurut jurusan">
+                    <button
+                      type="button"
+                      className={`public-pill ${dirJurusanId === '' ? 'is-active' : ''}`}
+                      onClick={() => {
+                        setDirJurusanId('');
+                        setShowAllRooms(false);
+                      }}
+                    >
+                      Semua
+                    </button>
+                    {options?.jurusan.map((jurusan) => (
+                      <button
+                        key={jurusan.id}
+                        type="button"
+                        className={`public-pill ${dirJurusanId === String(jurusan.id) ? 'is-active' : ''}`}
+                        onClick={() => {
+                          setDirJurusanId(String(jurusan.id));
+                          setShowAllRooms(false);
+                        }}
+                      >
+                        {jurusan.nama_singkat || jurusan.nama}
+                      </button>
+                    ))}
+                  </div>
+                  <span style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>
+                    {formatNumber(directoryRooms.length)} ruang kelas
+                  </span>
                 </div>
-                <Pagination meta={meta} onPageChange={setPage} />
+
+                <div className="public-ws-body">
+                  {optionsQuery.isLoading ? (
+                    <div className="public-rooms-grid">
+                      {Array.from({ length: 9 }).map((_, index) => (
+                        <div key={index} className="public-room-row" aria-hidden="true">
+                          <div className="public-room-top">
+                            <Skeleton style={{ height: 15, width: '54%' }} />
+                            <Skeleton style={{ height: 18, width: 64, borderRadius: 999 }} />
+                          </div>
+                          <div className="public-room-sub">
+                            <Skeleton style={{ height: 12, width: '66%' }} />
+                            <Skeleton style={{ height: 12, width: 52 }} />
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : directoryRooms.length === 0 ? (
+                    <div className="public-empty">
+                      <h3>Ruangan tidak ditemukan</h3>
+                      <p>Coba ubah kata kunci pencarian atau pilih tab Semua jurusan.</p>
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => {
+                          setDirSearch('');
+                          setDirJurusanId('');
+                        }}
+                      >
+                        Reset
+                      </Button>
+                    </div>
+                  ) : (
+                    <>
+                      <div className="public-rooms-grid">
+                        {visibleRooms.map((room) => {
+                          const gedungNama = gedungMap.get(room.gedung_id) ?? 'Gedung FT';
+                          const jurusanNama = jurusanMap.get(room.jurusan_id)?.nama ?? '';
+                          const title =
+                            room.nama.trim().toLowerCase() === room.kode.trim().toLowerCase() &&
+                            !/^(aula|ruang|baja|studio)/i.test(room.nama)
+                              ? `Ruang ${room.nama}`
+                              : room.nama;
+
+                          return (
+                            <div key={room.id} className="public-room-row">
+                              <div className="public-room-top">
+                                <span className="public-room-name">{title}</span>
+                                <span className="public-room-cap">{room.kapasitas} kursi</span>
+                              </div>
+                              <div className="public-room-sub">
+                                <span>
+                                  {gedungNama}
+                                  {jurusanNama ? ` • ${jurusanNama}` : ''}
+                                </span>
+                                <button
+                                  type="button"
+                                  className="public-room-act"
+                                  onClick={() => inspectRoomSchedule(room.id, room.jurusan_id, room.gedung_id)}
+                                >
+                                  Jadwal <ArrowRight size={12} />
+                                </button>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+
+                      {directoryRooms.length > 12 ? (
+                        <div className="public-more-wrap">
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            size="sm"
+                            icon={showAllRooms ? ChevronUp : ChevronDown}
+                            onClick={() => setShowAllRooms((prev) => !prev)}
+                          >
+                            {showAllRooms
+                              ? 'Tampilkan ringkas'
+                              : `Tampilkan semua ${formatNumber(directoryRooms.length)} ruangan`}
+                          </Button>
+                        </div>
+                      ) : null}
+                    </>
+                  )}
+                </div>
               </>
             )}
           </div>
         </div>
-      </section>
+      </main>
 
-      <section className="public-section" id="alur" style={{ paddingTop: 8 }}>
-        <div className="public-container">
-          <div className="public-section-head">
-            <div>
-              <h2 className="public-section-title">Bagaimana Jadwalin FT Bekerja</h2>
-              <p className="public-section-desc">
-                Proses pemesanan dirancang adil untuk seluruh program studi di Fakultas Teknik Unila.
-              </p>
-            </div>
-          </div>
-          <div className="public-feature-grid">
-            <div className="public-feature">
-              <div className="public-feature-icon">
-                <LayoutGrid size={21} />
-              </div>
-              <h3>Kalender ruangan terpadu</h3>
-              <p>
-                Lihat seluruh ruangan aktif per tanggal dalam satu kalender. Status slot dibedakan dengan jelas:
-                tersedia, terkunci untuk jurusan pemilik, terbooking, atau ditutup.
-              </p>
-            </div>
-            <div className="public-feature">
-              <div className="public-feature-icon">
-                <Sparkles size={21} />
-              </div>
-              <h3>Pola blok bergantian 50%</h3>
-              <p>
-                Setiap periode, 50% slot dialokasikan bergantian untuk jurusan pemilik ruangan dan 50% terbuka untuk
-                seluruh program studi yang memenuhi syarat War.
-              </p>
-            </div>
-            <div className="public-feature">
-              <div className="public-feature-icon">
-                <ShieldCheck size={21} />
-              </div>
-              <h3>Booking aman & terkunci</h3>
-              <p>
-                Setiap pengajuan diproses secara atomik sehingga satu slot tidak dapat direbut dua program studi.
-                Riwayat pembatalan dan override Dekanat tercatat lengkap.
-              </p>
-            </div>
-          </div>
-        </div>
-      </section>
-
+      {/* ── Footer 1 Baris Tenang ────────────────────────────────────────── */}
       <footer className="public-footer">
         <div className="public-container public-footer-inner">
-          <div className="public-footer-brand">
+          <div className="public-footer-left">
             <img src="/logo.svg" alt="Logo Jadwalin FT" />
-            Jadwalin FT — Fakultas Teknik Universitas Lampung
+            <span>Jadwalin FT — Fakultas Teknik Universitas Lampung</span>
           </div>
-          <div className="row-wrap" style={{ gap: 16 }}>
-            <span>
-              <DoorOpen size={13} style={{ display: 'inline', verticalAlign: '-2px', marginRight: 4 }} />
-              {periode ? `${periode.jumlah_ruangan} ruangan` : 'Ruangan Fakultas Teknik'}
-            </span>
-            <span>
-              <CheckCircle2 size={13} style={{ display: 'inline', verticalAlign: '-2px', marginRight: 4 }} />
-              Data resmi pengelolaan ruangan FT Unila
-            </span>
-            <Link to="/login" style={{ fontWeight: 600, color: 'var(--accent)' }}>
+          <div className="public-footer-right">
+            <span>{formatNumber(totalRuangan)} ruang kelas aktif (non-laboratorium)</span>
+            <Link to="/login" style={{ fontWeight: 700, color: 'var(--accent)' }}>
               Masuk pengelola
             </Link>
           </div>

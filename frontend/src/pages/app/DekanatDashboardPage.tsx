@@ -26,7 +26,7 @@ import {
 } from 'recharts';
 import { api } from '@/lib/api';
 import type { DekanatDashboard } from '@/lib/types';
-import { Badge, Button, EmptyState, SectionCard, Skeleton, StatCard } from '@/components/ui';
+import { Badge, Button, EmptyState, SectionCard, Skeleton, StatCard, StatCardSkeleton } from '@/components/ui';
 import WarBanner from '@/components/WarBanner';
 import { formatDate, formatDateTime, formatNumber, formatPercent } from '@/lib/format';
 
@@ -43,19 +43,22 @@ export default function DekanatDashboardPage() {
 
   if (isLoading) {
     return (
-      <div className="stack" style={{ gap: 20 }}>
-        <Skeleton style={{ height: 64, width: '45%' }} />
+      <div className="stack" style={{ gap: 22 }}>
+        <div className="stack" style={{ gap: 8 }}>
+          <Skeleton style={{ height: 28, width: 240 }} />
+          <Skeleton style={{ height: 14, width: '52%' }} />
+        </div>
         <Skeleton style={{ height: 88, borderRadius: 20 }} />
-        <div className="stats-grid">
+        <div className="stats-grid" style={{ marginBottom: 0 }}>
           {Array.from({ length: 4 }).map((_, index) => (
-            <Skeleton key={index} style={{ height: 132, borderRadius: 20 }} />
+            <StatCardSkeleton key={index} />
           ))}
         </div>
         <div className="grid grid-2-1">
           <Skeleton style={{ height: 340, borderRadius: 20 }} />
           <Skeleton style={{ height: 340, borderRadius: 20 }} />
         </div>
-        <Skeleton style={{ height: 300, borderRadius: 20 }} />
+        <Skeleton style={{ height: 280, borderRadius: 20 }} />
       </div>
     );
   }

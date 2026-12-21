@@ -47,6 +47,8 @@ import {
   Select,
   Skeleton,
   StatCard,
+  StatCardSkeleton,
+  TableSkeleton,
   cn,
 } from '@/components/ui';
 import { useToastStore } from '@/stores/toast';
@@ -407,16 +409,18 @@ export default function LaporanPage() {
 
       {isInitialLoading ? (
         <>
-          <div className="stats-grid">
+          <div className="stats-grid" style={{ marginBottom: 0 }}>
             {Array.from({ length: 4 }).map((_, index) => (
-              <Skeleton key={index} style={{ height: 132, borderRadius: 20 }} />
+              <StatCardSkeleton key={index} />
             ))}
           </div>
           <div className="grid grid-2">
             <Skeleton style={{ height: 320, borderRadius: 20 }} />
             <Skeleton style={{ height: 320, borderRadius: 20 }} />
           </div>
-          <Skeleton style={{ height: 340, borderRadius: 20 }} />
+          <div className="card card-pad">
+            <TableSkeleton rows={6} cols={5} />
+          </div>
         </>
       ) : reportQuery.isError || !report ? (
         <EmptyState

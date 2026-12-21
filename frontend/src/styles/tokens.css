@@ -51,25 +51,25 @@
   --info-bg: #ebf1fe;
   --info-border: rgba(29, 78, 216, 0.22);
 
-  /* Status slot kalender — Bersih & Taktil */
-  --slot-free-bg: #f2fbf8;
-  --slot-free-border: rgba(13, 122, 107, 0.28);
-  --slot-free-text: #0b5c51;
-  --slot-free-hover: #e1f5ee;
+  /* Status slot kalender — Bersih, Kontras, & Taktil */
+  --slot-free-bg: #eefbf6;
+  --slot-free-border: rgba(13, 122, 107, 0.34);
+  --slot-free-text: #0a574c;
+  --slot-free-hover: #dcf5ec;
   --slot-own-bg: #eef2fa;
-  --slot-own-border: rgba(24, 43, 82, 0.32);
+  --slot-own-border: rgba(24, 43, 82, 0.36);
   --slot-own-text: #182b52;
   --slot-own-hover: #e2e9f7;
   --slot-other-bg: #fef5e0;
-  --slot-other-border: rgba(180, 83, 9, 0.32);
+  --slot-other-border: rgba(180, 83, 9, 0.36);
   --slot-other-text: #854d0e;
-  --slot-booked-bg: #fdf1f3;
-  --slot-booked-border: rgba(190, 18, 60, 0.26);
+  --slot-booked-bg: #fdeeef;
+  --slot-booked-border: rgba(190, 18, 60, 0.34);
   --slot-booked-text: #9f1239;
-  --slot-booked-hover: #fae3e7;
-  --slot-closed-bg: #f1f4f8;
-  --slot-closed-border: rgba(100, 116, 139, 0.24);
-  --slot-closed-text: #64748b;
+  --slot-booked-hover: #fae0e3;
+  --slot-closed-bg: #edf1f6;
+  --slot-closed-border: rgba(100, 116, 139, 0.32);
+  --slot-closed-text: #475569;
   --slot-selected-bg: #182b52;
   --slot-selected-border: #182b52;
   --slot-selected-text: #ffffff;
@@ -86,7 +86,7 @@
   --shadow-pop: 0 18px 48px -16px rgba(15, 23, 42, 0.22);
   --shadow-drawer: -24px 0 60px -24px rgba(15, 23, 42, 0.26);
 
-  --sidebar-width: 266px;
+  --sidebar-width: 244px;
   --content-max: 1400px;
 
   --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;

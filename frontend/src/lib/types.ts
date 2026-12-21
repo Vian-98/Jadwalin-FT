@@ -24,6 +24,8 @@ export interface User {
   prodi: Prodi | null;
   is_active: boolean;
   must_change_password: boolean;
+  profile_photo_url?: string | null;
+  has_profile_photo?: boolean;
   created_at: string | null;
 }
 
