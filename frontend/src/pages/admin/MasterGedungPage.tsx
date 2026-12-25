@@ -3,7 +3,7 @@ import { useForm } from 'react-hook-form';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, Building2, Edit3, Plus, Search, Trash2 } from 'lucide-react';
 import { api, parseApiError } from '@/lib/api';
-import type { Gedung, Jurusan } from '@/lib/types';
+import type { Gedung } from '@/lib/types';
 import {
   Alert,
   Button,
@@ -11,7 +11,6 @@ import {
   EmptyState,
   Input,
   SectionCard,
-  Select,
   SlideOver,
   TableSkeleton,
 } from '@/components/ui';
@@ -21,7 +20,6 @@ import { applyServerFieldErrors } from '@/lib/forms';
 interface FormValues {
   nama: string;
   kode: string;
-  jurusan_id: string;
 }
 
 export default function MasterGedungPage() {
@@ -38,18 +36,13 @@ export default function MasterGedungPage() {
     queryFn: async () => (await api.get('/gedung')).data.data as Gedung[],
   });
 
-  const { data: jurusanList = [] } = useQuery({
-    queryKey: ['jurusan'],
-    queryFn: async () => (await api.get('/jurusan')).data.data as Jurusan[],
-  });
-
   const {
     register,
     handleSubmit,
     reset,
     setError,
     formState: { errors },
-  } = useForm<FormValues>({ defaultValues: { nama: '', kode: '', jurusan_id: '' } });
+  } = useForm<FormValues>({ defaultValues: { nama: '', kode: '' } });
 
   useEffect(() => {
     if (drawerOpen) {
@@ -57,7 +50,6 @@ export default function MasterGedungPage() {
       reset({
         nama: editing?.nama ?? '',
         kode: editing?.kode ?? '',
-        jurusan_id: editing?.jurusan_id ? String(editing.jurusan_id) : '',
       });
     }
   }, [drawerOpen, editing, reset]);
@@ -67,7 +59,6 @@ export default function MasterGedungPage() {
       const payload = {
         nama: values.nama,
         kode: values.kode,
-        jurusan_id: values.jurusan_id ? Number(values.jurusan_id) : null,
       };
       if (editing) {
         await api.put(`/gedung/${editing.id}`, payload);
@@ -107,7 +98,7 @@ export default function MasterGedungPage() {
     const keyword = search.trim().toLowerCase();
     if (!keyword) return data;
     return data.filter((item) =>
-      [item.nama, item.kode, item.jurusan?.nama ?? ''].some((value) => value.toLowerCase().includes(keyword)),
+      [item.nama, item.kode].some((value) => value.toLowerCase().includes(keyword)),
     );
   }, [data, search]);
 
@@ -139,7 +130,7 @@ export default function MasterGedungPage() {
           <Input
             fieldClassName="field-search"
             icon={Search}
-            placeholder="Cari nama gedung, kode, atau jurusan…"
+            placeholder="Cari nama atau kode gedung…"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
             aria-label="Cari gedung"
@@ -173,7 +164,6 @@ export default function MasterGedungPage() {
                 <tr>
                   <th>Nama Gedung</th>
                   <th>Kode</th>
-                  <th>Jurusan Terkait</th>
                   <th className="num">Jumlah Ruangan</th>
                   <th style={{ textAlign: 'right' }}>Aksi</th>
                 </tr>
@@ -183,7 +173,6 @@ export default function MasterGedungPage() {
                   <tr key={item.id}>
                     <td data-label="Nama Gedung"><div className="cell-primary">{item.nama}</div></td>
                     <td data-label="Kode" className="mono">{item.kode}</td>
-                    <td data-label="Jurusan Terkait">{item.jurusan?.nama ?? '-'}</td>
                     <td data-label="Jumlah Ruangan" className="num mono">{item.jumlah_ruangan ?? 0}</td>
                     <td data-label="">
                       <div className="table-actions">
@@ -247,13 +236,7 @@ export default function MasterGedungPage() {
             error={errors.kode?.message}
             {...register('kode', { required: 'Kode gedung wajib diisi' })}
           />
-          <Select label="Jurusan Terkait" hint="Opsional." {...register('jurusan_id')}>
-            <option value="">— Tidak terkait jurusan tertentu —</option>
-            {jurusanList.map((jurusan) => (
-              <option key={jurusan.id} value={jurusan.id}>{jurusan.nama}</option>
-            ))}
-          </Select>
-          <p className="muted" style={{ fontSize: 12.5 }}>
+          <p className="muted" style={{ fontSize: 13 }}>
             Gedung yang masih memiliki ruangan tidak dapat dihapus.
           </p>
         </form>

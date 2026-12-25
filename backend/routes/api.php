@@ -64,7 +64,6 @@ Route::prefix('v1')->group(function () {
 
         // Kalender & slot
         Route::get('kalender', [KalenderController::class, 'index']);
-        Route::get('kalender/quick-search', [KalenderController::class, 'quickSearch']);
         Route::get('ruangan/{id}/slots', [KalenderController::class, 'ruanganSlots']);
 
         // Booking
@@ -112,9 +111,9 @@ Route::prefix('v1')->group(function () {
             Route::post('periode-war/{id}/aktifkan', [PeriodeWarController::class, 'activate']);
             Route::post('periode-war/{id}/tutup', [PeriodeWarController::class, 'close']);
 
-            // Override slot, kuota overflow, & booking
+            // Override sesi & booking
             Route::patch('room-slots/{id}', [KalenderController::class, 'updateSlot']);
-            Route::post('ruangan/{id}/open-overflow', [KalenderController::class, 'toggleRoomOverflow']);
+            Route::patch('booking/{id}/mahasiswa', [BookingController::class, 'updateMahasiswa']);
             Route::post('booking/{id}/override-pindah', [BookingController::class, 'overrideMove'])->middleware('throttle:30,1');
 
             // Manajemen user Staff Prodi

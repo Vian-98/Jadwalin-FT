@@ -24,7 +24,7 @@ class RuanganController extends Controller
         // Spatie QueryBuilder membaca parameter `filter[...]`; dukung juga query string
         // datar (`?gedung_id=1&search=...`) sesuai kontrak API.
         $plain = collect($request->only([
-            'gedung_id', 'jurusan_id', 'kondisi', 'kapasitas_min', 'is_active', 'search',
+            'gedung_id', 'kondisi', 'kapasitas_min', 'is_active', 'search',
         ]))->reject(fn ($value) => $value === null || $value === '')->all();
 
         if ($plain !== []) {
@@ -32,10 +32,9 @@ class RuanganController extends Controller
         }
 
         $query = QueryBuilder::for(Ruangan::class)
-            ->with(['gedung', 'jurusan'])
+            ->with('gedung')
             ->allowedFilters(
                 AllowedFilter::exact('gedung_id'),
-                AllowedFilter::exact('jurusan_id'),
                 AllowedFilter::exact('kondisi'),
                 AllowedFilter::callback('kapasitas_min', fn ($q, $value) => $q->where('kapasitas', '>=', (int) $value)),
                 AllowedFilter::callback('is_active', fn ($q, $value) => $q->where('is_active', filter_var($value, FILTER_VALIDATE_BOOLEAN))),
@@ -59,8 +58,8 @@ class RuanganController extends Controller
     {
         $data = $this->mergeFasilitas($request->validated());
         $ruangan = Ruangan::create($data);
-        $ruangan->load(['gedung', 'jurusan']);
-        $this->activityLog->log('master.ruangan.created', 'ruangan', $ruangan->id, $ruangan->only(['nama', 'kode', 'kapasitas']));
+        $ruangan->load('gedung');
+        $this->activityLog->log('master.ruangan.created', 'ruangan', $ruangan->id, $ruangan->only(['nama', 'kode', 'kapasitas', 'minimal_mahasiswa']));
 
         return ApiResponse::success(new RuanganResource($ruangan), 'Ruangan berhasil ditambahkan.', null, 201);
     }
@@ -69,8 +68,8 @@ class RuanganController extends Controller
     {
         $ruangan = Ruangan::findOrFail($id);
         $ruangan->update($this->mergeFasilitas($request->validated(), $ruangan->fasilitas ?? []));
-        $ruangan->load(['gedung', 'jurusan']);
-        $this->activityLog->log('master.ruangan.updated', 'ruangan', $ruangan->id, $ruangan->only(['nama', 'kode', 'kapasitas']));
+        $ruangan->load('gedung');
+        $this->activityLog->log('master.ruangan.updated', 'ruangan', $ruangan->id, $ruangan->only(['nama', 'kode', 'kapasitas', 'minimal_mahasiswa']));
 
         return ApiResponse::success(new RuanganResource($ruangan), 'Ruangan berhasil diperbarui.');
     }

@@ -58,7 +58,7 @@
         <td><div class="label">Total Booking</div><div class="value">{{ $fmt($ringkasan['total_booking']) }}</div></td>
         <td><div class="label">Booking Aktif</div><div class="value">{{ $fmt($ringkasan['booking_aktif']) }}</div></td>
         <td><div class="label">Dibatalkan</div><div class="value">{{ $fmt($ringkasan['booking_dibatalkan']) }}</div></td>
-        <td><div class="label">Slot Terpakai</div><div class="value">{{ $fmt($ringkasan['slot_terpakai']) }}</div></td>
+        <td><div class="label">SKS Terpakai</div><div class="value">{{ $fmt($ringkasan['slot_terpakai']) }}</div></td>
         <td><div class="label">Utilisasi Slot</div><div class="value">{{ number_format((float) $ringkasan['utilisasi_persen'], 1, ',', '.') }}%</div></td>
         <td><div class="label">Override Dekanat</div><div class="value">{{ $fmt($ringkasan['total_override']) }}</div></td>
     </tr>
@@ -74,7 +74,7 @@
             <th class="num">Total Booking</th>
             <th class="num">Aktif</th>
             <th class="num">Dibatalkan</th>
-            <th class="num">Slot Terpakai</th>
+            <th class="num">SKS Terpakai</th>
             <th class="num">Override</th>
         </tr>
     </thead>
@@ -102,8 +102,8 @@
         <tr>
             <th>Gedung</th>
             <th class="num">Total Booking</th>
-            <th class="num">Slot Terpakai</th>
-            <th class="num">Total Slot Tersedia</th>
+            <th class="num">SKS Terpakai</th>
+            <th class="num">Total SKS Tersedia</th>
             <th class="num">Utilisasi (%)</th>
         </tr>
     </thead>
@@ -129,7 +129,7 @@
             <th>Jurusan</th>
             <th class="num">Total Booking</th>
             <th class="num">Booking Aktif</th>
-            <th class="num">Slot Terpakai</th>
+            <th class="num">SKS Terpakai</th>
         </tr>
     </thead>
     <tbody>
@@ -153,11 +153,11 @@
             <th>Ruangan</th>
             <th>Kode</th>
             <th>Gedung</th>
-            <th>Jurusan</th>
+            <th>Lantai</th>
             <th class="num">Kapasitas</th>
             <th class="num">Total Booking</th>
             <th class="num">Aktif</th>
-            <th class="num">Slot Terpakai</th>
+            <th class="num">SKS Terpakai</th>
         </tr>
     </thead>
     <tbody>
@@ -166,7 +166,7 @@
                 <td>{{ $row['nama'] }}</td>
                 <td>{{ $row['kode'] }}</td>
                 <td>{{ $row['gedung'] }}</td>
-                <td>{{ $row['jurusan'] }}</td>
+                <td>{{ $row['lantai'] }}</td>
                 <td class="num">{{ $fmt($row['kapasitas']) }}</td>
                 <td class="num">{{ $fmt($row['total_booking']) }}</td>
                 <td class="num">{{ $fmt($row['booking_aktif']) }}</td>

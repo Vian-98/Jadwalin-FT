@@ -15,9 +15,9 @@ class Ruangan extends Model
         'nama',
         'kode',
         'gedung_id',
-        'jurusan_id',
         'lantai',
         'kapasitas',
+        'minimal_mahasiswa',
         'fasilitas',
         'kondisi',
         'is_active',
@@ -31,6 +31,7 @@ class Ruangan extends Model
             'kondisi' => KondisiRuangan::class,
             'is_active' => 'boolean',
             'kapasitas' => 'integer',
+            'minimal_mahasiswa' => 'integer',
         ];
     }
 

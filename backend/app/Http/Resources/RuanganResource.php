@@ -14,9 +14,9 @@ class RuanganResource extends JsonResource
             'nama' => $this->nama,
             'kode' => $this->kode,
             'gedung_id' => $this->gedung_id,
-            'jurusan_id' => $this->jurusan_id,
             'lantai' => $this->lantai,
             'kapasitas' => $this->kapasitas,
+            'minimal_mahasiswa' => (int) $this->minimal_mahasiswa,
             'fasilitas' => $this->fasilitas ?? [],
             'kondisi' => $this->kondisi?->value,
             'is_active' => $this->is_active,
@@ -25,11 +25,6 @@ class RuanganResource extends JsonResource
                 'id' => $this->gedung->id,
                 'nama' => $this->gedung->nama,
                 'kode' => $this->gedung->kode,
-            ] : null),
-            'jurusan' => $this->whenLoaded('jurusan', fn () => $this->jurusan ? [
-                'id' => $this->jurusan->id,
-                'nama' => $this->jurusan->nama,
-                'nama_singkat' => $this->jurusan->nama_singkat,
             ] : null),
             'created_at' => $this->created_at?->toIso8601String(),
         ];

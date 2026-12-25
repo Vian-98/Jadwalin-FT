@@ -18,7 +18,7 @@ class JurusanController extends Controller
 
     public function index(): JsonResponse
     {
-        $items = Jurusan::withCount(['prodi', 'ruangan'])->orderBy('nama')->get();
+        $items = Jurusan::withCount('prodi')->orderBy('nama')->get();
 
         return ApiResponse::success(JurusanResource::collection($items)->resolve(request()));
     }
@@ -42,13 +42,13 @@ class JurusanController extends Controller
 
     public function destroy(int $id): JsonResponse
     {
-        $jurusan = Jurusan::withCount(['prodi', 'ruangan', 'gedung'])->findOrFail($id);
+        $jurusan = Jurusan::withCount('prodi')->findOrFail($id);
 
-        if ($jurusan->prodi_count + $jurusan->ruangan_count + $jurusan->gedung_count > 0) {
+        if ($jurusan->prodi_count > 0) {
             return ApiResponse::error(
                 'DATA_IN_USE',
-                'Jurusan masih memiliki prodi, gedung, atau ruangan terkait sehingga tidak dapat dihapus.',
-                ['prodi' => $jurusan->prodi_count, 'ruangan' => $jurusan->ruangan_count, 'gedung' => $jurusan->gedung_count],
+                'Jurusan masih memiliki prodi terkait sehingga tidak dapat dihapus.',
+                ['prodi' => $jurusan->prodi_count],
                 409,
             );
         }

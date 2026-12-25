@@ -193,6 +193,18 @@ class BookingController extends Controller
         return ApiResponse::success(new BookingResource($updated), 'Booking berhasil dipindahkan ke slot baru.');
     }
 
+    public function updateMahasiswa(Request $request, int $id): JsonResponse
+    {
+        $validated = $request->validate([
+            'jumlah_mahasiswa' => ['required', 'integer', 'min:1', 'max:10000'],
+        ]);
+
+        $updated = $this->bookingService->updateJumlahMahasiswa(Booking::findOrFail($id), (int) $validated['jumlah_mahasiswa'], $request->user());
+        $updated->load(['ruangan.gedung', 'prodi.jurusan', 'user', 'periodeWar', 'slots']);
+
+        return ApiResponse::success(new BookingResource($updated), 'Jumlah mahasiswa berhasil diperbarui.');
+    }
+
     public function move(Request $request, int $id): JsonResponse
     {
         $validated = $request->validate([

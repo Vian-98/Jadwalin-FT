@@ -149,7 +149,7 @@ export default function LoginPage() {
         >
           <div
             style={{
-              fontSize: 11.5,
+              fontSize: 13,
               fontWeight: 700,
               letterSpacing: '0.06em',
               textTransform: 'uppercase',
@@ -172,9 +172,9 @@ export default function LoginPage() {
               >
                 <span className="row" style={{ gap: 8, minWidth: 0 }}>
                   {acc.isAdmin ? <ShieldCheck size={15} /> : <UserCheck size={15} />}
-                  <span style={{ fontWeight: 700, fontSize: 13 }}>{acc.label}</span>
+                  <span style={{ fontWeight: 700, fontSize: 14 }}>{acc.label}</span>
                 </span>
-                <span className="muted" style={{ fontSize: 11.5 }}>
+                <span className="muted" style={{ fontSize: 13 }}>
                   {quickBusy === acc.email ? 'Masuk…' : acc.sub}
                 </span>
               </button>

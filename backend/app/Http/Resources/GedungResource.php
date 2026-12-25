@@ -13,12 +13,6 @@ class GedungResource extends JsonResource
             'id' => $this->id,
             'nama' => $this->nama,
             'kode' => $this->kode,
-            'jurusan_id' => $this->jurusan_id,
-            'jurusan' => $this->whenLoaded('jurusan', fn () => $this->jurusan ? [
-                'id' => $this->jurusan->id,
-                'nama' => $this->jurusan->nama,
-                'nama_singkat' => $this->jurusan->nama_singkat,
-            ] : null),
             'jumlah_ruangan' => $this->whenCounted('ruangan'),
             'created_at' => $this->created_at?->toIso8601String(),
         ];

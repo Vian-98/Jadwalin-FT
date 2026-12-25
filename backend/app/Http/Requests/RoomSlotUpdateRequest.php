@@ -15,8 +15,7 @@ class RoomSlotUpdateRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'reserved_for_jurusan_id' => ['sometimes', 'nullable', 'integer', 'exists:jurusan,id'],
-            'status' => ['sometimes', Rule::in(['tersedia', 'ditutup'])],
+            'status' => ['required', Rule::in(['tersedia', 'ditutup'])],
         ];
     }
 }

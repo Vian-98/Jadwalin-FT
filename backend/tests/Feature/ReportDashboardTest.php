@@ -2,9 +2,7 @@
 
 namespace Tests\Feature;
 
-use App\Models\Jurusan;
 use App\Models\Prodi;
-use App\Models\Ruangan;
 use Illuminate\Support\Facades\Bus;
 use Tests\ApiTestCase;
 
@@ -15,11 +13,12 @@ class ReportDashboardTest extends ApiTestCase
         Bus::fake();
         $this->makePeriode();
         $teHeaders = $this->authHeaders($this->makeStaffProdi('TE-S1'));
-        $room = Ruangan::where('jurusan_id', Jurusan::where('kode', 'TE')->first()->id)->orderBy('id')->firstOrFail();
-        $slots = $this->bookableSlots(Prodi::where('kode', 'TE-S1')->firstOrFail(), $room, now()->toDateString(), 2);
+        $room = $this->ruang();
+        $slots = $this->sesiSlots($room, now()->toDateString());
 
         $this->withHeaders($teHeaders)->postJson('/api/v1/booking', [
             'room_slot_ids' => array_map(fn ($s) => $s->id, $slots),
+            'jumlah_mahasiswa' => 10,
             'nama_kegiatan' => 'Kuliah Laporan',
         ])->assertStatus(201);
     }
@@ -80,7 +79,7 @@ class ReportDashboardTest extends ApiTestCase
             ->assertJsonPath('data.ringkasan.total_booking', 1)
             ->assertJsonPath('data.ringkasan.booking_aktif', 1)
             ->assertJsonPath('data.ringkasan.slot_terpakai', 2)
-            ->assertJsonPath('data.ringkasan.total_slot_tersedia', 5390)
+            ->assertJsonPath('data.ringkasan.total_slot_tersedia', 3850)
             ->assertJsonStructure([
                 'data' => [
                     'ringkasan', 'periode', 'per_prodi', 'per_jurusan', 'per_gedung', 'per_ruangan',

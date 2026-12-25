@@ -20,7 +20,7 @@ class Booking extends Model
         'jam_mulai',
         'jam_selesai',
         'jumlah_slot',
-        'is_external_jurusan',
+        'jumlah_mahasiswa',
         'nama_kegiatan',
         'nama_dosen',
         'keterangan',
@@ -39,7 +39,7 @@ class Booking extends Model
             'tanggal' => 'date',
             'cancelled_at' => 'datetime',
             'is_dekanat_override' => 'boolean',
-            'is_external_jurusan' => 'boolean',
+            'jumlah_mahasiswa' => 'integer',
             'jumlah_slot' => 'integer',
             'status' => StatusBooking::class,
         ];

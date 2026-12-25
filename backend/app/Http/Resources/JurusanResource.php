@@ -16,7 +16,6 @@ class JurusanResource extends JsonResource
             'kode' => $this->kode,
             'gedung_utama' => $this->gedung_utama,
             'jumlah_prodi' => $this->whenCounted('prodi'),
-            'jumlah_ruangan' => $this->whenCounted('ruangan'),
             'created_at' => $this->created_at?->toIso8601String(),
         ];
     }

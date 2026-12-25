@@ -2,8 +2,9 @@ import { useEffect, useMemo, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, DoorOpen, Edit3, Plus, RotateCcw, Search, Trash2 } from 'lucide-react';
+import { lokasiRuangan } from '@/components/RoomDetail';
 import { api, parseApiError } from '@/lib/api';
-import type { Gedung, Jurusan, PaginationMeta, Ruangan } from '@/lib/types';
+import type { Gedung, PaginationMeta, Ruangan } from '@/lib/types';
 import {
   Alert,
   Badge,
@@ -39,7 +40,7 @@ interface FormValues {
   nama: string;
   kode: string;
   gedung_id: string;
-  jurusan_id: string;
+  minimal_mahasiswa: number;
   lantai: string;
   kapasitas: number;
   kondisi: 'baik' | 'rusak_ringan' | 'rusak_berat';
@@ -64,7 +65,7 @@ const defaultValues: FormValues = {
   nama: '',
   kode: '',
   gedung_id: '',
-  jurusan_id: '',
+  minimal_mahasiswa: 0,
   lantai: '1',
   kapasitas: 30,
   kondisi: 'baik',
@@ -99,7 +100,6 @@ export default function MasterRuanganPage() {
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState('');
   const [gedungFilter, setGedungFilter] = useState('');
-  const [jurusanFilter, setJurusanFilter] = useState('');
   const [kondisiFilter, setKondisiFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const debouncedSearch = useDebounced(search);
@@ -111,17 +111,16 @@ export default function MasterRuanganPage() {
 
   useEffect(() => {
     setPage(1);
-  }, [debouncedSearch, gedungFilter, jurusanFilter, kondisiFilter, statusFilter]);
+  }, [debouncedSearch, gedungFilter, kondisiFilter, statusFilter]);
 
   const params = useMemo(() => {
     const query: Record<string, string | number> = { page, per_page: 25 };
     if (debouncedSearch.trim()) query.search = debouncedSearch.trim();
     if (gedungFilter) query.gedung_id = gedungFilter;
-    if (jurusanFilter) query.jurusan_id = jurusanFilter;
     if (kondisiFilter) query.kondisi = kondisiFilter;
     if (statusFilter) query.is_active = statusFilter;
     return query;
-  }, [page, debouncedSearch, gedungFilter, jurusanFilter, kondisiFilter, statusFilter]);
+  }, [page, debouncedSearch, gedungFilter, kondisiFilter, statusFilter]);
 
   const listQuery = useQuery({
     queryKey: ['ruangan', 'list', params],
@@ -138,10 +137,6 @@ export default function MasterRuanganPage() {
   const { data: gedungList = [] } = useQuery({
     queryKey: ['gedung'],
     queryFn: async () => (await api.get('/gedung')).data.data as Gedung[],
-  });
-  const { data: jurusanList = [] } = useQuery({
-    queryKey: ['jurusan'],
-    queryFn: async () => (await api.get('/jurusan')).data.data as Jurusan[],
   });
 
   const {
@@ -160,7 +155,7 @@ export default function MasterRuanganPage() {
         nama: editing.nama,
         kode: editing.kode,
         gedung_id: String(editing.gedung_id),
-        jurusan_id: String(editing.jurusan_id),
+        minimal_mahasiswa: editing.minimal_mahasiswa,
         lantai: editing.lantai,
         kapasitas: editing.kapasitas,
         kondisi: editing.kondisi,
@@ -179,7 +174,7 @@ export default function MasterRuanganPage() {
         nama: values.nama,
         kode: values.kode,
         gedung_id: Number(values.gedung_id),
-        jurusan_id: Number(values.jurusan_id),
+        minimal_mahasiswa: Number(values.minimal_mahasiswa) || 0,
         lantai: values.lantai,
         kapasitas: Number(values.kapasitas),
         kondisi: values.kondisi,
@@ -207,7 +202,6 @@ export default function MasterRuanganPage() {
       toast.success(editing ? 'Ruangan berhasil diperbarui.' : 'Ruangan berhasil ditambahkan.');
       queryClient.invalidateQueries({ queryKey: ['ruangan'] });
       queryClient.invalidateQueries({ queryKey: ['gedung'] });
-      queryClient.invalidateQueries({ queryKey: ['jurusan'] });
       setDrawerOpen(false);
     },
     onError: (error) => {
@@ -239,7 +233,7 @@ export default function MasterRuanganPage() {
 
   const items = listQuery.data?.items ?? [];
   const meta = listQuery.data?.meta ?? null;
-  const hasFilter = Boolean(search || gedungFilter || jurusanFilter || kondisiFilter || statusFilter);
+  const hasFilter = Boolean(search || gedungFilter || kondisiFilter || statusFilter);
 
   return (
     <div className="stack" style={{ gap: 20 }}>
@@ -247,7 +241,7 @@ export default function MasterRuanganPage() {
         <div>
           <h1 className="page-title">Master Ruangan</h1>
           <p className="page-desc">
-            Kelola data ruangan, kapasitas, kondisi, dan fasilitas. Ruangan yang sudah memiliki slot atau riwayat
+            Kelola data ruangan, lokasi, kapasitas, batas minimal, dan fasilitas. Ruangan yang sudah memiliki jadwal atau riwayat
             booking tidak dapat dihapus — nonaktifkan saja bila tidak digunakan.
           </p>
         </div>
@@ -274,12 +268,6 @@ export default function MasterRuanganPage() {
               <option key={item.id} value={item.id}>{item.nama}</option>
             ))}
           </Select>
-          <Select label="Jurusan" value={jurusanFilter} onChange={(event) => setJurusanFilter(event.target.value)}>
-            <option value="">Semua jurusan</option>
-            {jurusanList.map((item) => (
-              <option key={item.id} value={item.id}>{item.nama}</option>
-            ))}
-          </Select>
           <Select label="Kondisi" value={kondisiFilter} onChange={(event) => setKondisiFilter(event.target.value)}>
             <option value="">Semua kondisi</option>
             <option value="baik">Baik</option>
@@ -298,7 +286,6 @@ export default function MasterRuanganPage() {
             onClick={() => {
               setSearch('');
               setGedungFilter('');
-              setJurusanFilter('');
               setKondisiFilter('');
               setStatusFilter('');
             }}
@@ -334,9 +321,9 @@ export default function MasterRuanganPage() {
                 <thead>
                   <tr>
                     <th>Ruangan</th>
-                    <th>Gedung</th>
-                    <th>Jurusan</th>
+                    <th>Lokasi</th>
                     <th className="num">Kapasitas</th>
+                    <th className="num">Minimal</th>
                     <th>Kondisi</th>
                     <th>Status</th>
                     <th style={{ textAlign: 'right' }}>Aksi</th>
@@ -348,12 +335,12 @@ export default function MasterRuanganPage() {
                       <td data-label="Ruangan">
                         <div className="cell-primary">{item.nama}</div>
                         <div className="cell-sub mono">
-                          {item.kode} • Lantai {item.lantai}
+                          {item.kode}
                         </div>
                       </td>
-                      <td data-label="Gedung">{item.gedung?.nama ?? '-'}</td>
-                      <td data-label="Jurusan">{item.jurusan?.nama ?? '-'}</td>
+                      <td data-label="Lokasi">{lokasiRuangan(item)}</td>
                       <td data-label="Kapasitas" className="num mono">{formatNumber(item.kapasitas)}</td>
+                      <td data-label="Minimal" className="num mono">{item.minimal_mahasiswa || '-'}</td>
                       <td data-label="Kondisi">{kondisiBadge(item.kondisi)}</td>
                       <td data-label="Status">
                         {item.is_active ? (
@@ -447,20 +434,6 @@ export default function MasterRuanganPage() {
                     <option key={item.id} value={item.id}>{item.nama}</option>
                   ))}
                 </Select>
-                <Select
-                  label="Jurusan Pemilik"
-                  required
-                  hint="Jurusan pemilik menentukan pola 50% prioritas slot ruangan."
-                  error={errors.jurusan_id?.message}
-                  {...register('jurusan_id', { required: 'Jurusan wajib dipilih' })}
-                >
-                  <option value="">Pilih jurusan</option>
-                  {jurusanList.map((item) => (
-                    <option key={item.id} value={item.id}>{item.nama}</option>
-                  ))}
-                </Select>
-              </div>
-              <div className="form-grid-3">
                 <Input
                   label="Lantai"
                   required
@@ -468,6 +441,8 @@ export default function MasterRuanganPage() {
                   error={errors.lantai?.message}
                   {...register('lantai', { required: 'Lantai wajib diisi' })}
                 />
+              </div>
+              <div className="form-grid-3">
                 <Input
                   label="Kapasitas (kursi)"
                   type="number"
@@ -479,6 +454,18 @@ export default function MasterRuanganPage() {
                     required: 'Kapasitas wajib diisi',
                     valueAsNumber: true,
                     min: { value: 1, message: 'Minimal 1 kursi' },
+                  })}
+                />
+                <Input
+                  label="Minimal mahasiswa"
+                  type="number"
+                  min={0}
+                  hint="Isi 0 bila tidak dibatasi."
+                  error={errors.minimal_mahasiswa?.message}
+                  {...register('minimal_mahasiswa', {
+                    ...numberFromInput,
+                    validate: (value, form) =>
+                      Number(value) <= Number(form.kapasitas) || 'Tidak boleh melebihi kapasitas',
                   })}
                 />
                 <Select label="Kondisi" required {...register('kondisi', { required: true })}>
@@ -495,7 +482,7 @@ export default function MasterRuanganPage() {
                 <span>
                   <strong>Ruangan aktif</strong>
                   <br />
-                  <span className="muted" style={{ fontSize: 12.5 }}>
+                  <span className="muted" style={{ fontSize: 13 }}>
                     Ruangan nonaktif tidak ditampilkan pada kalender dan jadwal publik.
                   </span>
                 </span>
@@ -545,7 +532,7 @@ export default function MasterRuanganPage() {
           deleting ? (
             <>
               Ruangan <strong>{deleting.nama}</strong> ({deleting.kode}) akan dihapus permanen. Jika ruangan sudah
-              memiliki slot atau riwayat booking, penghapusan akan ditolak — gunakan opsi nonaktifkan pada form edit.
+              memiliki jadwal atau riwayat booking, penghapusan akan ditolak — gunakan opsi nonaktifkan pada form edit.
             </>
           ) : null
         }

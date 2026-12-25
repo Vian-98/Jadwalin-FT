@@ -10,11 +10,22 @@ Seluruh stack berjalan **fully containerized** (PostgreSQL, Redis, Mailpit, Lara
 
 - **Landing page publik** menampilkan jadwal ruangan terkonfirmasi (prodi, ruangan/gedung, tanggal, jam, nama kegiatan) tanpa login, dengan filter gedung/jurusan/prodi/ruangan dan info periode aktif.
 - **Autentikasi aman:** access token Sanctum 15 menit di memori, refresh token 7 hari di cookie `HttpOnly; SameSite=Strict` dengan rotasi token, rate limit login + lockout, reset password one-time link via email.
-- **Kalender & WAR booking atomik:** grid 14 slot/hari (07:30–19:10, 50 menit), multi-slot berurutan, transaksi `SELECT FOR UPDATE` terurut, sehingga 20+ request paralel ke slot yang sama menghasilkan tepat 1 booking sukses dan sisanya `409 SLOT_TAKEN`.
-- **Lock 50% permanen per jurusan:** slot dibagi reserved untuk `ruangan.jurusan_id` dan open (umum) secara bergantian/cek polos (*checkerboard*) merata antar hari dan jam, termasuk ruangan berbagi Gedung H (Mesin vs Elektro) dan Gedung G/TG (Geodesi vs Geofisika).
+- **Kalender & WAR booking atomik:** 4 sesi tetap per hari (tabel di bawah), satu booking = satu sesi, transaksi `SELECT FOR UPDATE` terurut, sehingga 20+ request paralel ke sesi yang sama menghasilkan tepat 1 booking sukses dan sisanya `409 SLOT_TAKEN`.
+- **Ruangan terbuka untuk semua prodi:** tidak ada pemilik ruangan maupun kuota; siapa cepat dia dapat. Ruangan hanya memiliki lokasi (gedung dan lantai).
+- **Kapasitas & batas minimal:** jumlah mahasiswa wajib diisi, tidak boleh melebihi kapasitas, dan Staff Prodi tidak dapat memesan di bawah batas minimal ruangan. Dekanat dapat menyesuaikan jumlah mahasiswa tiap kelas.
 - **Kontrol penuh Dekanat:** CRUD master jurusan/prodi/gedung/ruangan, kelola pengguna Staff Prodi (1 akun aktif per prodi), buat/aktifkan/tutup periode WAR, kelola slot manual, override booking & pindah slot, pembatalan dengan alasan wajib, notifikasi in-app, laporan penggunaan (tabel + grafik + ekspor CSV/PDF), dan audit log permanen.
 - **Staff Prodi:** dashboard, kalender & booking, daftar booking dengan pembatalan & pemindahan sesuai aturan (war aktif atau minimal 24 jam sebelum jadwal), masking privasi untuk booking prodi lain, notifikasi, ubah password.
 - **Desain Solid Clean Dual-Theme:** Light & Dark mode, responsif desktop/mobile, slide-over drawer, logo & favicon kustom, tanpa emoji mentah — lihat `DESIGN.md`.
+
+| Sesi | Jam | SKS (1 SKS = 50 menit) |
+| :--- | :--- | :--- |
+| Pagi | 07.30–10.00 | 3 |
+| Pagi | 10.00–11.40 | 2 |
+| Isoma | 12.00–13.00 | – |
+| Siang | 13.00–15.30 | 3 |
+| Siang | 15.30–17.10 | 2 |
+
+Periode yang diaktifkan sebelum aturan ini memakai pola 14 slot lama dan tidak dikonversi; buat dan aktifkan periode baru.
 
 ---
 
@@ -96,9 +107,9 @@ Data master hanya diisi saat tabelnya masih kosong, sehingga perubahan oleh Deka
 ### Alur Singkat Mulai Pakai
 
 1. Login sebagai Dekanat.
-2. Buat periode WAR di menu **Periode WAR** (status `draft`), lalu klik **Aktifkan** — sistem membangkitkan slot untuk seluruh ruangan aktif pada hari operasional Senin–Sabtu dalam rentang tanggal berlaku dengan distribusi lock 50% reserved/50% open.
+2. Buat periode WAR di menu **Periode WAR** (status `draft`), lalu klik **Aktifkan** — sistem membuat 4 sesi per hari untuk seluruh ruangan aktif pada hari operasional Senin–Sabtu dalam rentang tanggal berlaku.
 3. Buat akun Staff Prodi di **Manajemen Pengguna** (email + prodi); password sementara masuk ke Mailpit. Staff Prodi login pertama kali dan wajib mengganti password.
-4. Staff Prodi memilih slot di **Kalender Ruangan** dan mengajukan booking; Dekanat dapat memantau semua booking, melakukan override/pindah, membatalkan dengan alasan, serta mengunduh laporan CSV/PDF.
+4. Staff Prodi memilih sesi di **Kalender Ruangan** dan mengajukan booking; Dekanat dapat memantau semua booking, melakukan override/pindah, membatalkan dengan alasan, serta mengunduh laporan CSV/PDF.
 
 ### Perintah Docker Berguna
 
@@ -164,7 +175,7 @@ cd backend && php artisan test
 # Hasil: Tests: 46 passed (719 assertions)
 ```
 
-Mencakup autentikasi/lockout, rotasi refresh token, reset password & audit log, RBAC/policies, CRUD master data, generator slot & distribusi lock 50% (termasuk pemisahan ruangan gedung bersama), booking multi-slot, pembatalan sesuai aturan, override/pindah Dekanat, laporan CSV/PDF, notifikasi, dan masking data.
+Mencakup autentikasi/lockout, rotasi refresh token, reset password & audit log, RBAC/policies, CRUD master data, generator sesi, booking per sesi, kapasitas & batas minimal, pembatalan sesuai aturan, override/pindah Dekanat, laporan CSV/PDF, notifikasi, dan masking data.
 
 ### Typecheck & Build Frontend
 
@@ -174,7 +185,7 @@ cd frontend && npm run typecheck && npm run build
 
 ### Uji Konkurensi / War Stress Test
 
-Skrip `scripts/stress_booking.py` (hanya pustaka standar Python 3) menguji booking atomik terhadap stack Docker yang berjalan: login Dekanat, menyiapkan periode WAR aktif bila belum ada, membuat 3 akun Staff Prodi sementara, mengambil password sementara dari Mailpit, lalu menembakkan 20 `POST /booking` paralel ke satu slot `tersedia` yang sama.
+Skrip `scripts/stress_booking.py` (hanya pustaka standar Python 3) menguji booking atomik terhadap stack Docker yang berjalan: login Dekanat, menyiapkan periode WAR aktif bila belum ada, membuat 3 akun Staff Prodi sementara, mengambil password sementara dari Mailpit, lalu menembakkan 20 `POST /booking` paralel ke satu sesi kosong yang sama.
 
 ```bash
 python3 scripts/stress_booking.py
@@ -209,7 +220,7 @@ Diverifikasi dengan Chrome headless (Playwright) pada stack Docker:
 | Dependensi backend | `spatie/laravel-query-builder ^5`, `phpspreadsheet ^2` | Query Builder `^7.3`, PhpSpreadsheet `^5.13`, Predis `^3.8` | Versi yang kompatibel dengan Laravel 12/PHP 8.4. |
 | Frontend | Dev server Vite | **Build statis disajikan nginx di port 5173** | Syarat portabilitas OS & menjalankan frontend penuh di Docker. |
 | Sesi auth | — | Petunjuk sesi non-sensitif `localStorage['jadwalin-session']` | Mencegah panggilan `/auth/refresh` pada tamu pertama kali (nol noise 401 di console); token akses tetap di memori, refresh tetap HttpOnly cookie. |
-| Distribusi lock | 50% merata | Pola bergantian/checkerboard per `ruangan.jurusan_id` | Memastikan reserved/open tersebar merata antar hari dan jam. |
+| Distribusi lock | 50% merata | **Dihapus** | Ruangan terbuka untuk semua prodi. |
 | Zona waktu | `Asia/Jakarta` | `APP_TIMEZONE=Asia/Jakarta` + session `timezone` PostgreSQL di `config/database.php` | Mencegah pergeseran `timestamptz` UTC vs WIB saat validasi rentang WAR. |
 
 Data master ruangan di-seed dari `Pendataan_Kelas_7_Jurusan_Fakultas_Teknik.xlsm` (sheet `Pendataan Kelas`) melalui `GedungRuanganExcelSeeder` yang sudah membersihkan data (mengecualikan `H21`–`H23`, deduplikasi `TG.A.3.1`, memetakan fasilitas JSON, kondisi, dan catatan).

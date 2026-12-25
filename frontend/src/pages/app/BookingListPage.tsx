@@ -5,7 +5,6 @@ import {
   AlertTriangle,
   ArrowLeftRight,
   CalendarDays,
-  Check,
   Download,
   Eye,
   FileText,
@@ -21,8 +20,8 @@ import type {
   KalenderPayload,
   PaginationMeta,
   Prodi,
-  RoomSlot,
   Ruangan,
+  SesiSlot,
 } from '@/lib/types';
 import {
   Alert,
@@ -41,6 +40,9 @@ import {
   cn,
 } from '@/components/ui';
 import BookingDetailDrawer from '@/components/BookingDetailDrawer';
+import { lokasiRuangan } from '@/components/RoomDetail';
+import SesiCell from '@/components/SesiCell';
+import { useDebounced } from '@/lib/useDebounced';
 import { useAuthStore, isDekanat } from '@/stores/auth';
 import { useToastStore } from '@/stores/toast';
 import { formatDate, formatDateLong, formatTimeRange, todayInput } from '@/lib/format';
@@ -62,15 +64,6 @@ const initialFilters: ListFilters = {
   gedung_id: '',
   prodi_id: '',
 };
-
-function useDebounced<T>(value: T, delay = 350): T {
-  const [debounced, setDebounced] = useState(value);
-  useEffect(() => {
-    const timer = window.setTimeout(() => setDebounced(value), delay);
-    return () => window.clearTimeout(timer);
-  }, [value, delay]);
-  return debounced;
-}
 
 export default function BookingListPage() {
   const user = useAuthStore((state) => state.user);
@@ -176,7 +169,7 @@ export default function BookingListPage() {
           <h1 className="page-title">{dekanat ? 'Semua Jadwal & Booking' : 'Jadwal & Booking Saya'}</h1>
           <p className="page-desc">
             {dekanat
-              ? 'Kelola seluruh jadwal 1 semester: lihat detail, ubah/pindah slot, batalkan dengan alasan, atau ekspor ke CSV/PDF.'
+              ? 'Kelola seluruh jadwal 1 semester: lihat detail, pindah jadwal, batalkan dengan alasan, atau ekspor ke CSV/PDF.'
               : 'Lihat jadwal tetap 1 semester prodi Anda, pindah ke ruangan kosong lain, atau ekspor jadwal ke CSV/PDF.'}
           </p>
         </div>
@@ -316,7 +309,7 @@ export default function BookingListPage() {
                 ? 'Coba ubah atau reset filter untuk melihat booking lainnya.'
                 : dekanat
                   ? 'Belum ada program studi yang membuat booking pada sistem.'
-                  : 'Program studi Anda belum membuat booking ruangan. Mulai dengan memilih slot di kalender ruangan.'
+                  : 'Program studi Anda belum membuat booking ruangan. Mulai dengan memilih sesi di kalender ruangan.'
             }
             action={
               !hasActiveFilters ? (
@@ -388,6 +381,7 @@ export default function BookingListPage() {
                         </div>
                         <div className="cell-sub mono">
                           {formatTimeRange(booking.jam_mulai, booking.jam_selesai)} • {booking.jumlah_slot} SKS
+                          {booking.jumlah_mahasiswa ? ` • ${booking.jumlah_mahasiswa} mhs` : ''}
                         </div>
                       </td>
                       <td data-label="Status">
@@ -410,8 +404,8 @@ export default function BookingListPage() {
                               size="sm"
                               className="btn-icon"
                               icon={ArrowLeftRight}
-                              title={dekanat ? 'Pindah slot (override)' : 'Pindah / ubah ruangan'}
-                              aria-label={`Pindah slot ${booking.nama_kegiatan}`}
+                              title={dekanat ? 'Pindah jadwal (override)' : 'Pindah jadwal'}
+                              aria-label={`Pindah jadwal ${booking.nama_kegiatan}`}
                               onClick={() => {
                                 const next = new URLSearchParams(searchParams);
                                 next.set('move', String(booking.id));
@@ -461,7 +455,7 @@ export default function BookingListPage() {
         dekanat={dekanat}
         onClose={closeMove}
         onSuccess={() => {
-          toast.success('Jadwal berhasil dipindahkan ke ruangan/slot baru.');
+          toast.success('Jadwal berhasil dipindahkan ke sesi baru.');
           invalidate();
           closeMove();
         }}
@@ -486,7 +480,7 @@ function OverrideMoveDrawer({
   const [ruanganId, setRuanganId] = useState('');
   const [hariKe, setHariKe] = useState<number>(1);
   const [alasan, setAlasan] = useState('');
-  const [selected, setSelected] = useState<RoomSlot[]>([]);
+  const [selected, setSelected] = useState<SesiSlot | null>(null);
   const [error, setError] = useState<string | null>(null);
   const toast = useToastStore();
 
@@ -501,7 +495,7 @@ function OverrideMoveDrawer({
     if (bookingId === null) return;
     setError(null);
     setAlasan('');
-    setSelected([]);
+    setSelected(null);
   }, [bookingId]);
 
   useEffect(() => {
@@ -529,57 +523,20 @@ function OverrideMoveDrawer({
   });
 
   useEffect(() => {
-    setSelected([]);
+    setSelected(null);
   }, [ruanganId, hariKe]);
-
-  const timeIndex = useMemo(() => {
-    const map = new Map<string, number>();
-    kalenderQuery.data?.times.forEach((time, index) => map.set(time.jam_mulai, index));
-    return map;
-  }, [kalenderQuery.data?.times]);
-
-  const toggle = (slot: RoomSlot) => {
-    setSelected((previous) => {
-      const exists = previous.some((item) => item.id === slot.id);
-      if (exists) {
-        if (previous.length === 1) return [];
-        const sorted = [...previous].sort(
-          (a, b) => (timeIndex.get(a.jam_mulai) ?? 0) - (timeIndex.get(b.jam_mulai) ?? 0),
-        );
-        const isEdge = sorted[0].id === slot.id || sorted[sorted.length - 1].id === slot.id;
-        return isEdge ? sorted.filter((item) => item.id !== slot.id) : [];
-      }
-      if (previous.length === 0) return [slot];
-      const indices = previous.map((item) => timeIndex.get(item.jam_mulai) ?? -99).sort((a, b) => a - b);
-      const contiguous = indices.every((value, idx) => idx === 0 || value === indices[idx - 1] + 1);
-      const index = timeIndex.get(slot.jam_mulai);
-      if (!contiguous || index === undefined) return [slot];
-      if (index === indices[indices.length - 1] + 1 || index === indices[0] - 1) {
-        if (previous.length >= 14) {
-          toast.info('Maksimal 14 slot per booking.');
-          return previous;
-        }
-        return [...previous, slot];
-      }
-      return [slot];
-    });
-  };
 
   const mutation = useMutation({
     mutationFn: async () => {
       if (bookingId === null) return;
-      const roomSlotIds = [...selected]
-        .sort((a, b) => (timeIndex.get(a.jam_mulai) ?? 0) - (timeIndex.get(b.jam_mulai) ?? 0))
-        .map((slot) => slot.id);
-
       if (dekanat) {
         await api.post(`/booking/${bookingId}/override-pindah`, {
-          room_slot_ids: roomSlotIds,
+          room_slot_ids: selected?.slot_ids,
           alasan: alasan.trim(),
         });
       } else {
         await api.post(`/booking/${bookingId}/pindah`, {
-          room_slot_ids: roomSlotIds,
+          room_slot_ids: selected?.slot_ids,
         });
       }
     },
@@ -589,15 +546,8 @@ function OverrideMoveDrawer({
 
   const submit = () => {
     setError(null);
-    if (selected.length === 0) {
-      setError('Pilih minimal satu slot tujuan yang tersedia.');
-      return;
-    }
-    const sorted = [...selected].sort(
-      (a, b) => (timeIndex.get(a.jam_mulai) ?? 0) - (timeIndex.get(b.jam_mulai) ?? 0),
-    );
-    if (sorted[0].jam_mulai >= '17:00') {
-      setError('Jam masuk kelas tidak boleh pada atau setelah pukul 17.00 WIB.');
+    if (!selected) {
+      setError('Pilih sesi tujuan yang masih kosong.');
       return;
     }
     if (dekanat && !alasan.trim()) {
@@ -608,25 +558,16 @@ function OverrideMoveDrawer({
   };
 
   const payload = kalenderQuery.data;
-  const sortedTimes = payload?.times ?? [];
-  const slotByTime = new Map<string, RoomSlot>();
-  payload?.slots.forEach((slot) => slotByTime.set(slot.jam_mulai, slot));
-  const selectedIds = new Set(selected.map((slot) => slot.id));
-  const orderedSelected = [...selected].sort(
-    (a, b) => (timeIndex.get(a.jam_mulai) ?? 0) - (timeIndex.get(b.jam_mulai) ?? 0),
-  );
-  const selectedRoom = ruanganList.find((room) => String(room.id) === ruanganId);
-
   return (
     <SlideOver
       open={bookingId !== null}
       onClose={() => {
         if (!mutation.isPending) onClose();
       }}
-      title="Pindahkan Slot Booking"
+      title="Pindahkan jadwal"
       subtitle={
         booking
-          ? `Override Dekanat • ${booking.nama_kegiatan}`
+          ? booking.nama_kegiatan
           : 'Memuat data booking…'
       }
       wide
@@ -664,13 +605,13 @@ function OverrideMoveDrawer({
               background: 'var(--surface-subtle)',
             }}
           >
-            <div className="muted" style={{ fontSize: 12, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-              Slot saat ini
+            <div className="muted" style={{ fontSize: 13, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+              Jadwal saat ini
             </div>
             <div style={{ fontWeight: 700, marginTop: 4 }}>
-              {booking.ruangan?.nama ?? '-'} — {booking.ruangan?.gedung?.nama ?? '-'}
+              {booking.ruangan?.nama ?? '-'} — {lokasiRuangan(booking.ruangan)}
             </div>
-            <div className="muted" style={{ fontSize: 13, marginTop: 2 }}>
+            <div className="muted" style={{ fontSize: 14, marginTop: 2 }}>
               Setiap {booking.hari_label ?? 'Senin'} (1 Semester) • {formatTimeRange(booking.jam_mulai, booking.jam_selesai)} (
               {booking.jumlah_slot} SKS)
             </div>
@@ -685,7 +626,7 @@ function OverrideMoveDrawer({
               <option value="">Pilih ruangan</option>
               {ruanganList.map((room) => (
                 <option key={room.id} value={room.id}>
-                  {room.nama} — {room.gedung?.nama ?? ''}
+                  {room.nama} — {lokasiRuangan(room)} ({room.kapasitas} kursi)
                 </option>
               ))}
             </Select>
@@ -711,96 +652,30 @@ function OverrideMoveDrawer({
             </div>
           ) : kalenderQuery.isError ? (
             <Alert tone="danger" icon={AlertTriangle}>
-              Gagal memuat slot tujuan. Coba pilih ruangan dan tanggal lain.
+              Gagal memuat sesi tujuan. Coba pilih ruangan atau hari lain.
             </Alert>
           ) : !payload || !payload.periode ? (
             <Alert tone="warning" icon={AlertTriangle}>
-              Belum ada periode War. Slot tujuan belum dapat dipilih.
+              Belum ada periode War. Sesi tujuan belum dapat dipilih.
             </Alert>
           ) : payload.slots.length === 0 ? (
             <Alert tone="warning" icon={AlertTriangle}>
-              Tidak ada slot tersedia untuk ruangan dan tanggal yang dipilih. Pilih tanggal lain dalam periode aktif.
+              Tidak ada sesi untuk ruangan dan hari ini. Pilih hari lain.
             </Alert>
           ) : (
             <div>
-              <div className="row-between" style={{ marginBottom: 10 }}>
-                <div className="field-label">Pilih slot tujuan (berurutan dalam satu ruangan)</div>
-                {selected.length > 0 ? (
-                  <Badge tone="accent">{selected.length} slot dipilih</Badge>
-                ) : null}
+              <div className="field-label" style={{ marginBottom: 10 }}>Pilih sesi tujuan</div>
+              <div className="sesi-pick">
+                {payload.slots.map((slot) => (
+                  <SesiCell
+                    key={slot.id}
+                    slot={slot}
+                    selected={selected?.id === slot.id}
+                    disabled={slot.status !== 'tersedia'}
+                    onClick={() => setSelected(slot)}
+                  />
+                ))}
               </div>
-              <div
-                style={{
-                  display: 'grid',
-                  gridTemplateColumns: 'repeat(auto-fill, minmax(175px, 1fr))',
-                  gap: 8,
-                  maxHeight: 330,
-                  overflowY: 'auto',
-                  padding: 2,
-                }}
-              >
-                {sortedTimes.map((time) => {
-                  const slot = slotByTime.get(time.jam_mulai);
-                  if (!slot) {
-                    return (
-                      <div key={time.jam_mulai} className="chip" style={{ opacity: 0.6, justifyContent: 'center' }}>
-                        {time.label} — tidak tersedia
-                      </div>
-                    );
-                  }
-                  const selectedSlot = selectedIds.has(slot.id);
-                  const bookable = slot.status === 'tersedia';
-                  return (
-                    <button
-                      key={time.jam_mulai}
-                      type="button"
-                      disabled={!bookable}
-                      onClick={() => toggle(slot)}
-                      className={cn(
-                        'slot-btn',
-                        `slot-${slot.display_status}`,
-                        selectedSlot && 'slot-selected',
-                        !bookable && 'slot-ditutup',
-                      )}
-                      style={{ minHeight: 54, opacity: bookable ? 1 : 0.7 }}
-                    >
-                      <span className="slot-title">
-                        {selectedSlot ? (
-                          <span className="row" style={{ gap: 5 }}>
-                            <Check size={13} /> Dipilih
-                          </span>
-                        ) : (
-                          time.label
-                        )}
-                      </span>
-                      <span className="slot-sub">
-                        {slot.status === 'terbooking'
-                          ? slot.booking
-                            ? `Terisi • ${slot.booking.nama_kegiatan}`
-                            : 'Terisi'
-                          : slot.status === 'ditutup'
-                            ? 'Tutup'
-                            : slot.jam_mulai >= '17:00'
-                              ? 'Kosong (lanjutan <17.00)'
-                              : 'Kosong'}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-              {orderedSelected.length > 0 ? (
-                <div className="muted" style={{ fontSize: 12.5, marginTop: 10 }}>
-                  Tujuan: <strong>{selectedRoom?.nama ?? '-'}</strong> • Setiap {payload?.hari_label ?? 'Senin'} •{' '}
-                  <span className="mono">
-                    {orderedSelected[0].jam_mulai}–{orderedSelected[orderedSelected.length - 1].jam_selesai}
-                  </span>{' '}
-                  ({orderedSelected.length} SKS)
-                </div>
-              ) : (
-                <div className="muted" style={{ fontSize: 12.5, marginTop: 10 }}>
-                  Pilih slot kosong berurutan dengan jam masuk sebelum pukul 17.00 WIB.
-                </div>
-              )}
             </div>
           )}
 
@@ -814,8 +689,8 @@ function OverrideMoveDrawer({
               maxLength={2000}
             />
           ) : null}
-          <p className="muted" style={{ fontSize: 12.5 }}>
-            Slot lama akan dikembalikan menjadi Kosong setelah pemindahan berhasil.
+          <p className="muted" style={{ fontSize: 13 }}>
+            Sesi lama kembali kosong setelah pemindahan berhasil.
           </p>
         </div>
       )}

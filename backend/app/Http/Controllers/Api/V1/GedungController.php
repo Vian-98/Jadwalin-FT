@@ -18,7 +18,7 @@ class GedungController extends Controller
 
     public function index(): JsonResponse
     {
-        $items = Gedung::with('jurusan')->withCount('ruangan')->orderBy('nama')->get();
+        $items = Gedung::withCount('ruangan')->orderBy('nama')->get();
 
         return ApiResponse::success(GedungResource::collection($items)->resolve(request()));
     }
@@ -26,7 +26,7 @@ class GedungController extends Controller
     public function store(GedungRequest $request): JsonResponse
     {
         $gedung = Gedung::create($request->validated());
-        $gedung->load('jurusan')->loadCount('ruangan');
+        $gedung->loadCount('ruangan');
         $this->activityLog->log('master.gedung.created', 'gedung', $gedung->id, $gedung->only(['nama', 'kode']));
 
         return ApiResponse::success(new GedungResource($gedung), 'Gedung berhasil ditambahkan.', null, 201);
@@ -36,7 +36,7 @@ class GedungController extends Controller
     {
         $gedung = Gedung::findOrFail($id);
         $gedung->update($request->validated());
-        $gedung->load('jurusan')->loadCount('ruangan');
+        $gedung->loadCount('ruangan');
         $this->activityLog->log('master.gedung.updated', 'gedung', $gedung->id, $gedung->only(['nama', 'kode']));
 
         return ApiResponse::success(new GedungResource($gedung), 'Gedung berhasil diperbarui.');

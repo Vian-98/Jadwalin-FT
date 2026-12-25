@@ -107,10 +107,6 @@ abstract class ApiTestCase extends TestCase
             'tanggal_akhir_war' => $today->copy()->addDays(2)->setTime(23, 59, 59),
             'tanggal_berlaku_mulai' => $today->copy()->toDateString(),
             'tanggal_berlaku_akhir' => $today->copy()->addDays(2)->toDateString(),
-            'persentase_lock' => 50,
-            'jam_mulai_operasional' => '07:30',
-            'jam_akhir_operasional' => '19:10',
-            'durasi_slot_menit' => 50,
             'hari_operasional' => [0, 1, 2, 3, 4, 5, 6],
             'batas_batal_jam' => 24,
             'status' => $activate ? 'aktif' : 'draft',
@@ -125,50 +121,35 @@ abstract class ApiTestCase extends TestCase
     }
 
     /**
-     * Ambil slot pada ruangan & tanggal tertentu yang dapat dipesan oleh user.
+     * Slot penyusun sesi pertama yang masih kosong dengan bobot SKS tertentu.
      *
      * @return array<int, RoomSlot>
      */
-    protected function bookableSlots(Prodi $prodi, Ruangan $ruangan, string $tanggal, int $count, string $prefer = 'any'): array
+    protected function sesiSlots(Ruangan $ruangan, string $tanggal, int $sks = 2): array
     {
-        $query = RoomSlot::where('ruangan_id', $ruangan->id)
-            ->whereDate('tanggal', $tanggal)
-            ->where('status', 'tersedia')
-            ->orderBy('jam_mulai');
-
-        $slots = $query->get();
-
-        $eligible = $slots->filter(function (RoomSlot $slot) use ($prodi, $prefer) {
-            $reserved = $slot->reserved_for_jurusan_id;
-            $isOpen = $reserved === null;
-            $isOwn = $reserved !== null && (int) $reserved === (int) $prodi->jurusan_id;
-
-            if ($prefer === 'open') {
-                return $isOpen;
-            }
-            if ($prefer === 'reserved') {
-                return $isOwn;
-            }
-
-            return $isOpen || $isOwn;
-        })->values();
-
-        // Cari deretan berurutan (contiguous).
-        for ($i = 0; $i + $count <= $eligible->count(); $i++) {
-            $chunk = $eligible->slice($i, $count)->values();
-            $ok = true;
-            for ($j = 1; $j < $chunk->count(); $j++) {
-                if ($chunk[$j]->jam_mulai !== $chunk[$j - 1]->jam_selesai) {
-                    $ok = false;
-                    break;
-                }
-            }
-            if ($ok) {
-                return $chunk->all();
+        foreach (SlotGeneratorService::SESI as $sesi) {
+            $slots = RoomSlot::where('ruangan_id', $ruangan->id)
+                ->whereDate('tanggal', $tanggal)
+                ->where('status', 'tersedia')
+                ->where('jam_mulai', '>=', $sesi['jam_mulai'].':00')
+                ->where('jam_selesai', '<=', $sesi['jam_selesai'].':00')
+                ->orderBy('jam_mulai')->get();
+            if ($sesi['sks'] === $sks && $slots->count() === $sks) {
+                return $slots->all();
             }
         }
 
-        $this->fail("Tidak menemukan {$count} slot berurutan untuk prodi {$prodi->kode} di ruangan {$ruangan->kode} pada {$tanggal} (prefer: {$prefer}).");
+        $this->fail("Tidak ada sesi {$sks} SKS kosong di {$ruangan->kode} pada {$tanggal}.");
+    }
+
+    protected function ids(array $slots): array
+    {
+        return array_map(fn (RoomSlot $s) => $s->id, $slots);
+    }
+
+    protected function ruang(int $urutan = 0): Ruangan
+    {
+        return Ruangan::orderBy('id')->skip($urutan)->firstOrFail();
     }
 
     protected function fakeQueue(): void

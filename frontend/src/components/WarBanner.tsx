@@ -50,7 +50,7 @@ export default function WarBanner({ war }: { war: WarInfo }) {
       </span>
       <div style={{ minWidth: 0, flex: '1 1 240px' }}>
         <div className="row-wrap" style={{ gap: 8 }}>
-          <strong style={{ fontSize: 15.5 }}>{war.nama_periode}</strong>
+          <strong style={{ fontSize: 16 }}>{war.nama_periode}</strong>
           {war.status === 'aktif' ? (
             <span className="badge badge-success">
               <span className="badge-dot" /> War sedang berlangsung
@@ -65,7 +65,7 @@ export default function WarBanner({ war }: { war: WarInfo }) {
             </span>
           )}
         </div>
-        <div className="muted" style={{ fontSize: 13, marginTop: 4 }}>
+        <div className="muted" style={{ fontSize: 14, marginTop: 4 }}>
           {war.status === 'belum_mulai'
             ? `War dimulai ${formatDateLong(war.tanggal_mulai_war)}`
             : `Berakhir ${formatDateLong(war.tanggal_akhir_war)}`}
@@ -75,14 +75,14 @@ export default function WarBanner({ war }: { war: WarInfo }) {
       <div style={{ textAlign: 'right' }}>
         <div
           className="muted"
-          style={{ fontSize: 11.5, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em' }}
+          style={{ fontSize: 13, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em' }}
         >
           {war.status === 'belum_mulai' ? 'Mulai dalam' : war.status === 'aktif' ? 'Sisa waktu War' : 'Status'}
         </div>
         <div
           className="mono"
           style={{
-            fontSize: 20,
+            fontSize: 22,
             fontWeight: 700,
             marginTop: 2,
             color: war.status === 'aktif' && remaining < 86400 ? 'var(--warning)' : 'var(--accent)',
