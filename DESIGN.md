@@ -118,3 +118,11 @@
 - [ ] Seluruh teks, input, tabel, drawer, dan badge terbaca kontras di **Light Mode** & **Dark Mode**.
 - [ ] Responsif di Desktop (`1280×800`), Mobile (`390×844`), dan stabil di zoom `90%–125%`.
 - [ ] Bebas elemen debug, akun dummy hardcoded, atau lorem ipsum.
+
+## Gerak
+
+- Semua animasi ada di `frontend/src/styles/gerak.css`, pembantunya di `frontend/src/lib/gerak.ts`.
+- Pindah halaman dan ganti tema memakai View Transition; browser yang tidak mendukung langsung berganti.
+- Tombol pilihan (tab, hari, menu sidebar) dibungkus `Geser` supaya penandanya mengalir.
+- Pembiasan tepi kaca hanya di Chromium; browser lain memakai blur biasa.
+- `prefers-reduced-motion` mematikan semua gerak.

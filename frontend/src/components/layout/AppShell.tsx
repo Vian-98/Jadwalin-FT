@@ -19,6 +19,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { api, parseApiError } from '@/lib/api';
+import Geser from '@/components/Geser';
 import { cn, NotificationListSkeleton, Spinner, ThemeToggle } from '@/components/ui';
 import UserAvatar from '@/components/UserAvatar';
 import UserSettingsModal from '@/components/UserSettingsModal';
@@ -121,7 +122,7 @@ export default function AppShell() {
           </div>
         </div>
 
-        <nav className="sidebar-nav" aria-label="Navigasi utama">
+        <Geser as="nav" className="sidebar-nav" aria-label="Navigasi utama">
           {Object.entries(grouped).map(([section, sectionItems]) => (
             <div key={section}>
               <div className="nav-section-label">{section}</div>
@@ -138,7 +139,7 @@ export default function AppShell() {
               ))}
             </div>
           ))}
-        </nav>
+        </Geser>
 
         <div className="sidebar-footer">
           <button

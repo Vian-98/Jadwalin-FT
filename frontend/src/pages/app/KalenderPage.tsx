@@ -18,6 +18,7 @@ import {
 } from '@/components/ui';
 import BookingDetailDrawer from '@/components/BookingDetailDrawer';
 import RoomDetail, { lokasiRuangan } from '@/components/RoomDetail';
+import Geser from '@/components/Geser';
 import SesiCell from '@/components/SesiCell';
 import { isDekanat, useAuthStore } from '@/stores/auth';
 import { useToastStore } from '@/stores/toast';
@@ -113,7 +114,7 @@ export default function KalenderPage() {
 
       <SectionCard>
         <div className="stack" style={{ gap: 18 }}>
-          <div className="hari-pills" role="group" aria-label="Pilih hari">
+          <Geser className="hari-pills" role="group" aria-label="Pilih hari">
             {HARI.map((label, index) => (
               <button
                 key={label}
@@ -125,7 +126,7 @@ export default function KalenderPage() {
                 {label}
               </button>
             ))}
-          </div>
+          </Geser>
           <div className="kalender-filters">
             <Input
               label="Jumlah mahasiswa"
@@ -225,7 +226,7 @@ export default function KalenderPage() {
                   const slot = cells.get(`${room.id}|${sesi.jam_mulai}`);
                   return (
                     <div key={sesi.jam_mulai} className={cn(sesi.jam_mulai === '13:00' && 'after-isoma')}>
-                      <SesiCell slot={slot} disabled={!isClickable(slot)} onClick={() => slot && openCell(room, slot)} />
+                      <SesiCell key={payload.hari_ke} slot={slot} disabled={!isClickable(slot)} onClick={() => slot && openCell(room, slot)} />
                     </div>
                   );
                 })}

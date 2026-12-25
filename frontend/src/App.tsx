@@ -1,8 +1,10 @@
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ToastHost } from '@/components/ui';
 import ProtectedRoute from '@/components/layout/ProtectedRoute';
 import AppShell from '@/components/layout/AppShell';
+import { transisi } from '@/lib/gerak';
 import { useAuthStore, isDekanat } from '@/stores/auth';
 
 import PublicLandingPage from '@/pages/public/PublicLandingPage';
@@ -49,38 +51,63 @@ function FallbackRedirect() {
   return <Navigate to={status === 'authenticated' ? '/app' : '/'} replace />;
 }
 
+/** Rute yang tampil menyusul alamat, supaya pergantian halaman bisa dianimasikan. */
+function Halaman() {
+  const lokasi = useLocation();
+  const terbaru = useRef(lokasi);
+  terbaru.current = lokasi;
+  const [tampil, setTampil] = useState(lokasi);
+  useEffect(() => {
+    if (lokasi === tampil) return;
+    if (lokasi.pathname === tampil.pathname) {
+      setTampil(lokasi);
+      return;
+    }
+    transisi(() => {
+      setTampil(terbaru.current);
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    });
+    // Hanya alamat baru yang memicu pergantian
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lokasi]);
+
+  return (
+    <Routes location={tampil}>
+      <Route path="/" element={<PublicLandingPage />} />
+      <Route path="/login" element={<LoginPage />} />
+      <Route path="/reset-password" element={<ResetPasswordPage />} />
+
+      <Route element={<ProtectedRoute />}>
+        <Route path="/app/ubah-password" element={<ChangePasswordPage />} />
+
+        <Route element={<AppShell />}>
+          <Route path="/app" element={<DashboardIndex />} />
+          <Route path="/app/kalender" element={<KalenderPage />} />
+          <Route path="/app/booking" element={<BookingListPage />} />
+
+          <Route element={<ProtectedRoute roles={['staff_dekanat']} />}>
+            <Route path="/app/master/jurusan" element={<MasterJurusanPage />} />
+            <Route path="/app/master/prodi" element={<MasterProdiPage />} />
+            <Route path="/app/master/gedung" element={<MasterGedungPage />} />
+            <Route path="/app/master/ruangan" element={<MasterRuanganPage />} />
+            <Route path="/app/periode-war" element={<PeriodeWarPage />} />
+            <Route path="/app/users" element={<UsersPage />} />
+            <Route path="/app/laporan" element={<LaporanPage />} />
+            <Route path="/app/log-aktivitas" element={<ActivityLogPage />} />
+          </Route>
+        </Route>
+      </Route>
+
+      <Route path="*" element={<FallbackRedirect />} />
+    </Routes>
+  );
+}
+
 export default function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
-        <Routes>
-          <Route path="/" element={<PublicLandingPage />} />
-          <Route path="/login" element={<LoginPage />} />
-          <Route path="/reset-password" element={<ResetPasswordPage />} />
-
-          <Route element={<ProtectedRoute />}>
-            <Route path="/app/ubah-password" element={<ChangePasswordPage />} />
-
-            <Route element={<AppShell />}>
-              <Route path="/app" element={<DashboardIndex />} />
-              <Route path="/app/kalender" element={<KalenderPage />} />
-              <Route path="/app/booking" element={<BookingListPage />} />
-
-              <Route element={<ProtectedRoute roles={['staff_dekanat']} />}>
-                <Route path="/app/master/jurusan" element={<MasterJurusanPage />} />
-                <Route path="/app/master/prodi" element={<MasterProdiPage />} />
-                <Route path="/app/master/gedung" element={<MasterGedungPage />} />
-                <Route path="/app/master/ruangan" element={<MasterRuanganPage />} />
-                <Route path="/app/periode-war" element={<PeriodeWarPage />} />
-                <Route path="/app/users" element={<UsersPage />} />
-                <Route path="/app/laporan" element={<LaporanPage />} />
-                <Route path="/app/log-aktivitas" element={<ActivityLogPage />} />
-              </Route>
-            </Route>
-          </Route>
-
-          <Route path="*" element={<FallbackRedirect />} />
-        </Routes>
+        <Halaman />
         <ToastHost />
       </BrowserRouter>
     </QueryClientProvider>

@@ -9,6 +9,8 @@ import {
   type TextareaHTMLAttributes,
 } from 'react';
 import { createPortal } from 'react-dom';
+import Angka from '@/components/Angka';
+import { transisiTema } from '@/lib/gerak';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -355,7 +357,7 @@ export function StatCard({
           </span>
         ) : null}
       </div>
-      <div className="stat-value">{value}</div>
+      <div className="stat-value">{typeof value === 'number' ? <Angka nilai={value} /> : value}</div>
       {hint ? <div className="stat-hint">{hint}</div> : null}
     </div>
   );
@@ -771,7 +773,7 @@ export function ThemeToggle({ className }: { className?: string }) {
     <button
       type="button"
       className={cn('icon-btn', className)}
-      onClick={toggle}
+      onClick={(event) => transisiTema(event.currentTarget, toggle)}
       aria-label={theme === 'dark' ? 'Aktifkan mode terang' : 'Aktifkan mode gelap'}
       title={theme === 'dark' ? 'Mode terang' : 'Mode gelap'}
     >

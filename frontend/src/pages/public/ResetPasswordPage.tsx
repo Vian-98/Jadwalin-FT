@@ -5,6 +5,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { AlertCircle, ArrowLeft, CheckCircle2, Eye, EyeOff, Lock } from 'lucide-react';
 import { Alert, Button, Input, ThemeToggle } from '@/components/ui';
+import { useKaca } from '@/lib/gerak';
 import { api, parseApiError } from '@/lib/api';
 
 const schema = z
@@ -20,6 +21,7 @@ const schema = z
 type FormValues = z.infer<typeof schema>;
 
 export default function ResetPasswordPage() {
+  const kartuRef = useKaca<HTMLDivElement>();
   const [params] = useSearchParams();
   const token = params.get('token') ?? '';
   const email = params.get('email') ?? '';
@@ -59,7 +61,7 @@ export default function ResetPasswordPage() {
         <ThemeToggle />
       </div>
 
-      <div className="auth-card">
+      <div ref={kartuRef} className="auth-card kaca-kilau">
         <div className="auth-brand">
           <img src="/logo.svg" alt="Logo Jadwalin FT" />
           <div>

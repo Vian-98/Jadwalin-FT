@@ -5,6 +5,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { AlertCircle, KeyRound, Lock, ShieldCheck } from 'lucide-react';
 import { Alert, Button, Input, ThemeToggle } from '@/components/ui';
+import { useKaca } from '@/lib/gerak';
 import { useAuthStore } from '@/stores/auth';
 import { api, parseApiError } from '@/lib/api';
 import { useToastStore } from '@/stores/toast';
@@ -24,6 +25,7 @@ const schema = z
 type FormValues = z.infer<typeof schema>;
 
 export default function ChangePasswordPage() {
+  const kartuRef = useKaca<HTMLDivElement>();
   const user = useAuthStore((state) => state.user);
   const setSession = useAuthStore((state) => state.setSession);
   const logout = useAuthStore((state) => state.logout);
@@ -65,7 +67,7 @@ export default function ChangePasswordPage() {
       <div className="auth-theme-toggle">
         <ThemeToggle />
       </div>
-      <div className="auth-card">
+      <div ref={kartuRef} className="auth-card kaca-kilau">
         <div className="auth-brand">
           <img src="/logo.svg" alt="Logo Jadwalin FT" />
           <div>

@@ -16,7 +16,7 @@ import { api } from '@/lib/api';
 import type { Booking, ProdiDashboard } from '@/lib/types';
 import { BookingStatusBadge, Button, EmptyState, SectionCard, Skeleton, StatCard, StatCardSkeleton } from '@/components/ui';
 import { useAuthStore } from '@/stores/auth';
-import { formatDate, formatDateLong, formatNumber, formatTimeRange } from '@/lib/format';
+import { formatDate, formatDateLong, formatTimeRange } from '@/lib/format';
 import WarBanner from '@/components/WarBanner';
 
 function BookingRow({ booking }: { booking: Booking }) {
@@ -123,28 +123,28 @@ export default function ProdiDashboardPage() {
           <div className="stats-grid" style={{ marginBottom: 0 }}>
             <StatCard
               label="Booking Aktif"
-              value={formatNumber(data.stats.total_booking_aktif)}
+              value={data.stats.total_booking_aktif}
               hint="Total booking terkonfirmasi pada periode aktif"
               icon={CalendarCheck2}
               tone="accent"
             />
             <StatCard
               label="Jadwal Hari Ini"
-              value={formatNumber(data.stats.jadwal_hari_ini)}
+              value={data.stats.jadwal_hari_ini}
               hint={formatDate(today, 'EEEE, dd MMM yyyy')}
               icon={CalendarDays}
               tone="success"
             />
             <StatCard
               label="Jadwal Mendatang"
-              value={formatNumber(data.stats.jadwal_mendatang)}
+              value={data.stats.jadwal_mendatang}
               hint="Booking aktif yang belum selesai"
               icon={CalendarClock}
               tone="info"
             />
             <StatCard
               label="SKS Terpakai"
-              value={formatNumber(data.stats.total_slot_terpakai)}
+              value={data.stats.total_slot_terpakai}
               hint="Akumulasi SKS pada booking aktif"
               icon={LayoutGrid}
               tone="warning"

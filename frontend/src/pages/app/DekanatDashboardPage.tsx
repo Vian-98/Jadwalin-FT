@@ -30,7 +30,7 @@ import { Badge, Button, EmptyState, SectionCard, Skeleton, StatCard, StatCardSke
 import WarBanner from '@/components/WarBanner';
 import { formatDate, formatDateTime, formatNumber, formatPercent } from '@/lib/format';
 
-const PIE_COLORS = ['#1a2d54', '#d4af37', '#0f766e', '#b45309', '#be123c', '#1d4ed8', '#64748b', '#7c3aed'];
+const PIE_COLORS = ['#0d47a1', '#d4af37', '#0f766e', '#b45309', '#be123c', '#1d4ed8', '#64748b', '#7c3aed'];
 
 export default function DekanatDashboardPage() {
   const { data, isLoading, isError, refetch } = useQuery({
@@ -112,28 +112,28 @@ export default function DekanatDashboardPage() {
       <div className="stats-grid" style={{ marginBottom: 0 }}>
         <StatCard
           label="Booking Aktif"
-          value={formatNumber(data.stats.booking_aktif)}
+          value={data.stats.booking_aktif}
           hint={`Total ${formatNumber(data.stats.total_booking)} booking • ${formatNumber(data.stats.total_booking_dibatalkan)} dibatalkan`}
           icon={CalendarCheck2}
           tone="accent"
         />
         <StatCard
           label="SKS Terpakai"
-          value={formatNumber(data.stats.total_slot_terpakai)}
+          value={data.stats.total_slot_terpakai}
           hint="Akumulasi SKS pada booking aktif"
           icon={LayoutGrid}
           tone="success"
         />
         <StatCard
           label="Override Dekanat"
-          value={formatNumber(data.stats.total_override)}
+          value={data.stats.total_override}
           hint="Booking dengan override oleh Staff Dekanat"
           icon={ShieldAlert}
           tone="warning"
         />
         <StatCard
           label="Ruangan Aktif"
-          value={formatNumber(data.stats.total_ruangan)}
+          value={data.stats.total_ruangan}
           hint="Ruangan berstatus aktif di sistem"
           icon={Building2}
           tone="info"

@@ -95,10 +95,10 @@
 [data-theme='dark'] {
   color-scheme: dark;
 
-  --bg: #060c1a;
-  --surface: #0d1629;
-  --surface-subtle: #142039;
-  --surface-elevated: #182644;
+  --bg: #09132b;
+  --surface: #101d3b;
+  --surface-subtle: #172648;
+  --surface-elevated: #1b2b52;
   --border: rgba(255, 255, 255, 0.08);
   --border-strong: rgba(255, 255, 255, 0.16);
 

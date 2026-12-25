@@ -77,7 +77,7 @@ const emptyFilters: ReportFilters = {
 };
 
 const CHART_COLORS = [
-  '#1a2d54',
+  '#0d47a1',
   '#d4af37',
   '#0f766e',
   '#b45309',
@@ -451,14 +451,14 @@ export default function LaporanPage() {
           <div className="stats-grid" style={{ marginBottom: 0 }}>
             <StatCard
               label="Total Booking"
-              value={formatNumber(report.ringkasan.total_booking)}
+              value={report.ringkasan.total_booking}
               hint={`${formatNumber(report.ringkasan.booking_aktif)} aktif • ${formatNumber(report.ringkasan.booking_dibatalkan)} dibatalkan`}
               icon={LayoutGrid}
               tone="accent"
             />
             <StatCard
               label="SKS Terpakai"
-              value={formatNumber(report.ringkasan.slot_terpakai)}
+              value={report.ringkasan.slot_terpakai}
               hint={`dari ${formatNumber(report.ringkasan.total_slot_tersedia)} SKS tersedia`}
               icon={Building2}
               tone="success"
@@ -472,7 +472,7 @@ export default function LaporanPage() {
             />
             <StatCard
               label="Override Dekanat"
-              value={formatNumber(report.ringkasan.total_override)}
+              value={report.ringkasan.total_override}
               hint="Booking atas nama override Dekanat"
               icon={ShieldAlert}
               tone="warning"
@@ -504,7 +504,7 @@ export default function LaporanPage() {
                           (payload?.[0]?.payload as { fullName?: string })?.fullName ?? ''
                         }
                       />
-                      <Bar dataKey="total" name="Total Booking" fill="#1a2d54" radius={[8, 8, 0, 0]} maxBarSize={44} />
+                      <Bar dataKey="total" name="Total Booking" fill="#0d47a1" radius={[8, 8, 0, 0]} maxBarSize={44} />
                       <Bar dataKey="slot" name="SKS Terpakai" fill="#d4af37" radius={[8, 8, 0, 0]} maxBarSize={44} />
                     </BarChart>
                   </ResponsiveContainer>

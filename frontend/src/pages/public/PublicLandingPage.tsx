@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -29,6 +29,9 @@ import { Button, EmptyState, Input, Pagination, ScheduleListSkeleton, Select, Sk
 import RoomDetail, { lokasiRuangan, type RoomInfo } from '@/components/RoomDetail';
 import { formatDate, formatDateLong, formatNumber } from '@/lib/format';
 import { useAuthStore } from '@/stores/auth';
+import Angka from '@/components/Angka';
+import Geser from '@/components/Geser';
+import { useKaca } from '@/lib/gerak';
 
 interface ScheduleFilters {
   hari_ke: string;
@@ -225,6 +228,18 @@ export default function PublicLandingPage() {
   const totalRuangan = periode?.jumlah_ruangan ?? options?.ruangan.length ?? 55;
 
   const totalSesi = totalRuangan * (periode?.sesi_per_hari ?? 4);
+  const heroRef = useRef<HTMLElement>(null);
+  const [diAtasHero, setDiAtasHero] = useState(true);
+  useEffect(() => {
+    const pengamat = new IntersectionObserver(([hero]) => setDiAtasHero(hero.isIntersecting), {
+      rootMargin: '-84px 0px 0px 0px',
+    });
+    if (heroRef.current) pengamat.observe(heroRef.current);
+    return () => pengamat.disconnect();
+  }, []);
+  const kartuRef = useKaca<HTMLDivElement>();
+  const totalRef = useKaca<HTMLDListElement>();
+
   const statistik = [
     { label: 'Ruang kelas', nilai: options ? totalRuangan : null, ket: `di ${gedungDistribution.length} gedung` },
     { label: 'Total kursi', nilai: options ? options.ruangan.reduce((n, room) => n + room.kapasitas, 0) : null, ket: 'kursi' },
@@ -240,7 +255,7 @@ export default function PublicLandingPage() {
     <div className="public-page">
       {/* ── Topbar Bersih ────────────────────────────────────────────────── */}
       <header className="public-nav">
-        <div className="public-container public-nav-inner">
+        <div className={`public-container public-nav-inner ${diAtasHero ? 'di-atas-hero' : ''}`}>
           <Link to="/" className="public-brand">
             <img src="/logo.svg" alt="Logo Jadwalin FT" />
             <span className="public-brand-title">Jadwalin FT</span>
@@ -264,7 +279,7 @@ export default function PublicLandingPage() {
       </header>
 
       {/* ── Hero ── */}
-      <section className="public-hero">
+      <section className="public-hero" ref={heroRef}>
         <div className="public-container public-hero-grid">
           <div>
             <div className="public-hero-badge">
@@ -311,7 +326,7 @@ export default function PublicLandingPage() {
           </div>
 
           {/* Sebaran ruang per gedung */}
-          <div className="public-live-card" aria-label="Sebaran ruang kelas aktif Fakultas Teknik Unila">
+          <div ref={kartuRef} className="public-live-card kaca-kilau" aria-label="Sebaran ruang kelas aktif Fakultas Teknik Unila">
             <div className="public-live-head">
               <div>
                 <div className="public-live-title">Sebaran Ruang Kelas Aktif</div>
@@ -334,11 +349,11 @@ export default function PublicLandingPage() {
               </div>
             ) : (
               <div className="public-jurusan-bars">
-                {gedungDistribution.map((g) => (
+                {gedungDistribution.map((g, i) => (
                   <button key={g.id} type="button" className="public-jbar-btn" onClick={() => selectGedung(g.id)}>
                     <span className="public-jbar-name">{g.nama}</span>
                     <span className="public-jbar-track">
-                      <span className="public-jbar-fill" style={{ width: `${g.pct}%`, display: 'block' }} />
+                      <span className="public-jbar-fill" style={{ width: `${g.pct}%`, display: 'block', '--i': i } as CSSProperties} />
                     </span>
                     <span className="public-jbar-val">{g.count} ruang</span>
                   </button>
@@ -358,12 +373,12 @@ export default function PublicLandingPage() {
         </div>
 
         <div className="public-container">
-          <dl className="public-stats">
+          <dl ref={totalRef} className="public-stats kaca-kilau">
             {statistik.map((item) => (
               <div key={item.label}>
                 <dt>{item.label}</dt>
                 <dd>
-                  {item.nilai === null ? '–' : formatNumber(item.nilai)}
+                  {item.nilai === null ? '–' : <Angka nilai={item.nilai} />}
                   <small>{item.ket}</small>
                 </dd>
               </div>
@@ -376,7 +391,7 @@ export default function PublicLandingPage() {
       <main className="public-workspace" id="workspace">
         <div className="public-container">
           <div className="public-ws-header">
-            <div className="public-seg" role="tablist" aria-label="Pilih tampilan publik">
+            <Geser className="public-seg" role="tablist" aria-label="Pilih tampilan publik">
               <button
                 type="button"
                 role="tab"
@@ -399,7 +414,7 @@ export default function PublicLandingPage() {
                 Daftar Ruangan
                 <span className="public-seg-count">{formatNumber(totalRuangan)}</span>
               </button>
-            </div>
+            </Geser>
 
             {activeTab === 'jadwal' ? (
               <div className="row-wrap" style={{ gap: 8 }}>
@@ -441,7 +456,7 @@ export default function PublicLandingPage() {
             {activeTab === 'jadwal' ? (
               <>
                 <div className="public-toolbar">
-                  <div className="public-pill-row" role="tablist" aria-label="Pilih hari">
+                  <Geser className="public-pill-row" role="tablist" aria-label="Pilih hari">
                     {DAYS.map((day) => (
                       <button
                         key={day.value || 'all'}
@@ -454,7 +469,7 @@ export default function PublicLandingPage() {
                         {day.label}
                       </button>
                     ))}
-                  </div>
+                  </Geser>
                   {hasActiveFilters ? (
                     <Button type="button" variant="ghost" size="sm" icon={RotateCcw} onClick={resetFilters}>
                       Reset
@@ -632,7 +647,7 @@ export default function PublicLandingPage() {
             ) : (
               <>
                 <div className="public-toolbar">
-                  <div className="public-pill-row" role="group" aria-label="Saring ruangan menurut gedung">
+                  <Geser className="public-pill-row" role="group" aria-label="Saring ruangan menurut gedung">
                     <button
                       type="button"
                       className={`public-pill ${dirGedungId === '' ? 'is-active' : ''}`}
@@ -643,7 +658,7 @@ export default function PublicLandingPage() {
                     >
                       Semua
                     </button>
-                    {gedungDistribution.map((g) => (
+                    {gedungDistribution.map((g, i) => (
                       <button
                         key={g.id}
                         type="button"
@@ -656,7 +671,7 @@ export default function PublicLandingPage() {
                         {g.nama}
                       </button>
                     ))}
-                  </div>
+                  </Geser>
                   <span style={{ fontSize: 13, color: 'var(--text-muted)' }}>
                     {formatNumber(directoryRooms.length)} ruang kelas
                   </span>

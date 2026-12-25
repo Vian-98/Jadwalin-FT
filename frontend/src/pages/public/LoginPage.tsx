@@ -5,6 +5,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { AlertCircle, ArrowLeft, Eye, EyeOff, KeyRound, Lock, Mail, ShieldCheck, UserCheck } from 'lucide-react';
 import { Alert, Button, Input, ThemeToggle } from '@/components/ui';
+import { useKaca } from '@/lib/gerak';
 import { useAuthStore } from '@/stores/auth';
 import { parseApiError } from '@/lib/api';
 
@@ -40,6 +41,7 @@ const QUICK_ACCOUNTS = [
 ] as const;
 
 export default function LoginPage() {
+  const kartuRef = useKaca<HTMLDivElement>();
   const login = useAuthStore((state) => state.login);
   const navigate = useNavigate();
   const location = useLocation();
@@ -89,7 +91,7 @@ export default function LoginPage() {
         <ThemeToggle />
       </div>
 
-      <div className="auth-card">
+      <div ref={kartuRef} className="auth-card kaca-kilau">
         <div className="auth-brand">
           <img src="/logo.svg" alt="Logo Jadwalin FT" />
           <div>
