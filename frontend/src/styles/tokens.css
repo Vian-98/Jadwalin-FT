@@ -2,9 +2,9 @@
   color-scheme: light;
 
   /* Permukaan & teks — Preset A: Solid Clean Dual-Theme (Academic Atelier) */
-  --bg: #f6f7f9;
+  --bg: #f2f6fd;
   --surface: #ffffff;
-  --surface-subtle: #f1f3f7;
+  --surface-subtle: #edf3fc;
   --surface-elevated: #ffffff;
   --border: rgba(15, 23, 42, 0.08);
   --border-strong: rgba(15, 23, 42, 0.15);
@@ -15,20 +15,20 @@
   --text-inverse: #ffffff;
 
   /* Signature Navy Sidebar (Authoritative Institutional Contrast) */
-  --sidebar-bg: #101e3b;
+  --sidebar-bg: #0a3278;
   --sidebar-border: rgba(255, 255, 255, 0.08);
-  --sidebar-text: #cbd5e1;
+  --sidebar-text: #dbe7fb;
   --sidebar-text-strong: #f8fafc;
-  --sidebar-muted: #7c90b2;
+  --sidebar-muted: #a9c1ea;
   --sidebar-hover: rgba(255, 255, 255, 0.07);
   --sidebar-active-bg: rgba(231, 201, 131, 0.14);
   --sidebar-active-text: #f3d999;
   --sidebar-active-bar: #e7c983;
 
   /* Identitas warna Jadwalin FT */
-  --accent: #182b52;
-  --accent-hover: #101f3d;
-  --accent-soft: rgba(24, 43, 82, 0.09);
+  --accent: #0d47a1;
+  --accent-hover: #0a3880;
+  --accent-soft: rgba(13, 71, 161, 0.1);
   --accent-contrast: #ffffff;
   --highlight-gold: #c99d2b;
   --highlight-gold-soft: rgba(212, 175, 55, 0.14);
@@ -67,8 +67,8 @@
   --slot-closed-bg: #edf1f6;
   --slot-closed-border: rgba(100, 116, 139, 0.32);
   --slot-closed-text: #475569;
-  --slot-selected-bg: #182b52;
-  --slot-selected-border: #182b52;
+  --slot-selected-bg: #0d47a1;
+  --slot-selected-border: #0d47a1;
   --slot-selected-text: #ffffff;
 
   /* Bentuk & bayangan berlapis halus */
@@ -95,10 +95,10 @@
 [data-theme='dark'] {
   color-scheme: dark;
 
-  --bg: #070a11;
-  --surface: #0f1420;
-  --surface-subtle: #161d2e;
-  --surface-elevated: #182134;
+  --bg: #060c1a;
+  --surface: #0d1629;
+  --surface-subtle: #142039;
+  --surface-elevated: #182644;
   --border: rgba(255, 255, 255, 0.08);
   --border-strong: rgba(255, 255, 255, 0.16);
 
@@ -107,11 +107,11 @@
   --text-muted: #8b9bb4;
   --text-inverse: #0b1020;
 
-  --sidebar-bg: #0b101b;
+  --sidebar-bg: #081a3d;
   --sidebar-border: rgba(255, 255, 255, 0.07);
   --sidebar-text: #a5b4cc;
   --sidebar-text-strong: #f8fafc;
-  --sidebar-muted: #64748b;
+  --sidebar-muted: #8ea6d0;
   --sidebar-hover: rgba(255, 255, 255, 0.05);
   --sidebar-active-bg: rgba(231, 201, 131, 0.13);
   --sidebar-active-text: #f3d999;

@@ -56,6 +56,11 @@ const DAYS = [
   { value: '6', label: 'Sabtu' },
 ] as const;
 
+/** Hari kuliah sekarang di WIB (1 = Senin); Minggu dianggap Senin. */
+function hariKuliah() {
+  return new Date(Date.now() + 7 * 3_600_000).getUTCDay() || 1;
+}
+
 export default function PublicLandingPage() {
   const status = useAuthStore((state) => state.status);
   const [activeTab, setActiveTab] = useState<'jadwal' | 'ruangan'>('jadwal');
@@ -104,6 +109,19 @@ export default function PublicLandingPage() {
       };
     },
     placeholderData: (previous) => previous,
+  });
+
+  const hariIni = hariKuliah();
+  const totalQuery = useQuery({
+    queryKey: ['public', 'total-jadwal', hariIni],
+    queryFn: async () => {
+      const [semua, hari] = await Promise.all([
+        api.get('/public/jadwal'),
+        api.get('/public/jadwal', { params: { hari_ke: hariIni } }),
+      ]);
+      return { semua: Number(semua.data.meta?.total ?? 0), hari: Number(hari.data.meta?.total ?? 0) };
+    },
+    staleTime: 30_000,
   });
 
   const periode = periodeQuery.data ?? null;
@@ -205,6 +223,18 @@ export default function PublicLandingPage() {
   };
 
   const totalRuangan = periode?.jumlah_ruangan ?? options?.ruangan.length ?? 55;
+
+  const totalSesi = totalRuangan * (periode?.sesi_per_hari ?? 4);
+  const statistik = [
+    { label: 'Ruang kelas', nilai: options ? totalRuangan : null, ket: `di ${gedungDistribution.length} gedung` },
+    { label: 'Total kursi', nilai: options ? options.ruangan.reduce((n, room) => n + room.kapasitas, 0) : null, ket: 'kursi' },
+    { label: 'Kelas terjadwal', nilai: totalQuery.data?.semua ?? null, ket: 'per minggu' },
+    {
+      label: `Kosong hari ${DAYS[hariIni].label}`,
+      nilai: totalQuery.data && options ? totalSesi - totalQuery.data.hari : null,
+      ket: `dari ${formatNumber(totalSesi)} sesi`,
+    },
+  ];
 
   return (
     <div className="public-page">
@@ -325,6 +355,20 @@ export default function PublicLandingPage() {
               <span>{periode?.sesi_per_hari ?? 4} sesi/hari</span>
             </div>
           </div>
+        </div>
+
+        <div className="public-container">
+          <dl className="public-stats">
+            {statistik.map((item) => (
+              <div key={item.label}>
+                <dt>{item.label}</dt>
+                <dd>
+                  {item.nilai === null ? '–' : formatNumber(item.nilai)}
+                  <small>{item.ket}</small>
+                </dd>
+              </div>
+            ))}
+          </dl>
         </div>
       </section>
 

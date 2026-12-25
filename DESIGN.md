@@ -8,9 +8,9 @@
 
 - **Nama Aplikasi:** Jadwalin FT — Sistem Penjadwalan WAR Ruangan Fakultas Teknik Universitas Lampung
 - **Jenis Aplikasi:** Portal Akademik & Dashboard Operasional Penjadwalan Ruangan
-- **Preset Gaya Visual:** **A. Solid Clean Dual-Theme** (permukaan solid bersih tanpa gradien ramai, kontras tinggi di Light & Dark Mode)
+- **Preset Gaya Visual:** Solid di area kerja, **liquid glass** di atas latar biru untuk hero, login, dan navigasi (`frontend/src/styles/glass.css`)
 - **Mode Tema:** Dual-Theme (Light Default + Dark Mode via `[data-theme='dark']`)
-- **Warna Aksen Utama:** `#1A2D54` (Light) / `#E7C983` (Dark)
+- **Warna Aksen Utama:** `#0D47A1` biru Teknik (Light) / `#E7C983` (Dark)
 - **Warna Aksen Sekunder / Highlight:** `#D4AF37` / `#FFEEB5`
 - **Pairing Tipografi:** `Plus Jakarta Sans` (UI & Heading) + `JetBrains Mono` (Jam Slot, Kode Ruangan)
 
@@ -40,7 +40,7 @@
 
 ```css
 :root {
-  --bg: #f6f7f9;
+  --bg: #f2f6fd;
   --surface: #ffffff;
   --surface-subtle: #f1f3f7;
   --border: rgba(15, 23, 42, 0.10);
@@ -50,9 +50,9 @@
   --text-secondary: #475569;
   --text-muted: #64748b;
 
-  --accent: #1a2d54;
-  --accent-hover: #132240;
-  --accent-soft: rgba(26, 45, 84, 0.10);
+  --accent: #0d47a1;
+  --accent-hover: #0a3880;
+  --accent-soft: rgba(13, 71, 161, 0.10);
   --accent-contrast: #ffffff;
   --highlight-gold: #d4af37;
   --highlight-focus: rgba(212, 175, 55, 0.28);
