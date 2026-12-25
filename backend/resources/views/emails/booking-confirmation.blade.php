@@ -12,7 +12,7 @@
       <tr><td style="padding:8px 0;color:#64748b;">Ruangan</td><td style="padding:8px 0;">{{ $booking->ruangan?->nama }} — {{ $booking->ruangan?->gedung?->nama }}</td></tr>
       <tr><td style="padding:8px 0;color:#64748b;">Tanggal</td><td style="padding:8px 0;">{{ \Carbon\Carbon::parse($booking->tanggal)->locale('id')->translatedFormat('l, d F Y') }}</td></tr>
       <tr><td style="padding:8px 0;color:#64748b;">Waktu</td><td style="padding:8px 0;">{{ substr($booking->jam_mulai, 0, 5) }} – {{ substr($booking->jam_selesai, 0, 5) }} WIB</td></tr>
-      <tr><td style="padding:8px 0;color:#64748b;">Jumlah SKS/Slot</td><td style="padding:8px 0;">{{ $booking->jumlah_slot }} slot ({{ $booking->jumlah_slot * 50 }} menit)</td></tr>
+      <tr><td style="padding:8px 0;color:#64748b;">Durasi</td><td style="padding:8px 0;">{{ $booking->jumlah_slot }} SKS ({{ $booking->jumlah_slot * 50 }} menit)</td></tr>
     </table>
     <p style="margin-top:24px;font-size:12px;color:#64748b;">Simpan email ini sebagai bukti pemesanan. Pembatalan dapat dilakukan sesuai ketentuan yang berlaku.</p>
   </div>

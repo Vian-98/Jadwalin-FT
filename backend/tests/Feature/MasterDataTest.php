@@ -19,23 +19,6 @@ class MasterDataTest extends ApiTestCase
         $this->assertSame(55, Ruangan::count());
         $this->assertSame(7, Gedung::count());
 
-        $perJurusan = Ruangan::selectRaw('jurusan_id, COUNT(*) AS jumlah')->groupBy('jurusan_id')->pluck('jumlah', 'jurusan_id');
-        $byName = [];
-        foreach ($perJurusan as $jurusanId => $jumlah) {
-            $byName[Jurusan::find($jurusanId)->nama] = (int) $jumlah;
-        }
-        ksort($byName);
-
-        $this->assertSame([
-            'Arsitektur' => 6,
-            'Teknik Elektro' => 5,
-            'Teknik Geodesi dan Geomatika' => 6,
-            'Teknik Geofisika' => 10,
-            'Teknik Kimia' => 7,
-            'Teknik Mesin' => 7,
-            'Teknik Sipil' => 14,
-        ], $byName);
-
         // Duplikat TG.A.3.1 hanya satu, H21/H22/H23 tidak ada.
         $this->assertSame(1, Ruangan::where('kode', 'TG.A.3.1')->count());
         $this->assertSame(0, Ruangan::whereIn('kode', ['H21', 'H22', 'H23'])->count());
@@ -87,16 +70,18 @@ class MasterDataTest extends ApiTestCase
 
         // Gedung
         $gedung = $this->withHeaders($headers)->postJson('/api/v1/gedung', [
-            'nama' => 'Gedung Z', 'kode' => 'Z', 'jurusan_id' => null,
+            'nama' => 'Gedung Z', 'kode' => 'Z',
         ])->assertStatus(201);
         $gedungId = $gedung->json('data.id');
 
         // Ruangan
         $ruangan = $this->withHeaders($headers)->postJson('/api/v1/ruangan', [
-            'nama' => 'Ruang Z.1', 'kode' => 'Z.1.1', 'gedung_id' => $gedungId, 'jurusan_id' => $existing->id,
-            'lantai' => '1', 'kapasitas' => 40, 'kondisi' => 'baik',
+            'nama' => 'Ruang Z.1', 'kode' => 'Z.1.1', 'gedung_id' => $gedungId,
+            'lantai' => '1', 'kapasitas' => 40, 'minimal_mahasiswa' => 20, 'kondisi' => 'baik',
             'fasilitas' => ['ac' => 2, 'proyektor' => 1, 'jaringan_internet' => true],
         ])->assertStatus(201)
+            ->assertJsonPath('data.minimal_mahasiswa', 20)
+            ->assertJsonMissingPath('data.jurusan')
             ->assertJsonPath('data.fasilitas.ac', 2)
             ->assertJsonPath('data.fasilitas.gorden_layar', false);
 
@@ -136,7 +121,7 @@ class MasterDataTest extends ApiTestCase
     {
         $this->makePeriode();
         $headers = $this->authHeaders($this->dekanat());
-        $ruangan = Ruangan::where('jurusan_id', Jurusan::where('kode', 'TE')->first()->id)->firstOrFail();
+        $ruangan = $this->ruang();
 
         $this->assertGreaterThan(0, DB::table('room_slots')->where('ruangan_id', $ruangan->id)->count());
 
@@ -147,7 +132,6 @@ class MasterDataTest extends ApiTestCase
             'nama' => $ruangan->nama,
             'kode' => $ruangan->kode,
             'gedung_id' => $ruangan->gedung_id,
-            'jurusan_id' => $ruangan->jurusan_id,
             'lantai' => $ruangan->lantai,
             'kapasitas' => $ruangan->kapasitas,
             'kondisi' => $ruangan->kondisi->value,

@@ -155,7 +155,7 @@ class ReportExportService
                 DB::raw("SUM(CASE WHEN status = 'confirmed' THEN 1 ELSE 0 END) AS booking_aktif"),
                 DB::raw("SUM(CASE WHEN status = 'confirmed' THEN jumlah_slot ELSE 0 END) AS slot_terpakai"),
             )
-            ->with(['ruangan.gedung', 'ruangan.jurusan'])
+            ->with('ruangan.gedung')
             ->groupBy('ruangan_id')
             ->orderByDesc('total_booking')
             ->limit(20)
@@ -165,7 +165,7 @@ class ReportExportService
                 'nama' => $row->ruangan?->nama,
                 'kode' => $row->ruangan?->kode,
                 'gedung' => $row->ruangan?->gedung?->nama,
-                'jurusan' => $row->ruangan?->jurusan?->nama,
+                'lantai' => $row->ruangan?->lantai,
                 'kapasitas' => $row->ruangan?->kapasitas,
                 'total_booking' => (int) $row->total_booking,
                 'booking_aktif' => (int) $row->booking_aktif,
@@ -183,9 +183,6 @@ class ReportExportService
             $slotQuery = DB::table('room_slots')
                 ->join('ruangan', 'ruangan.id', '=', 'room_slots.ruangan_id')
                 ->where('room_slots.periode_war_id', $periode->id);
-            if (! empty($filters['jurusan_id'])) {
-                $slotQuery->where('ruangan.jurusan_id', (int) $filters['jurusan_id']);
-            }
             if (! empty($filters['gedung_id'])) {
                 $slotQuery->where('ruangan.gedung_id', (int) $filters['gedung_id']);
             }
@@ -251,7 +248,7 @@ class ReportExportService
         $csv->insertOne(['Dibuat', now()->timezone('Asia/Jakarta')->format('d-m-Y H:i').' WIB']);
         $csv->insertOne([]);
 
-        $csv->insertOne(['Program Studi', 'Jenjang', 'Jurusan', 'Total Booking', 'Booking Aktif', 'Dibatalkan', 'Slot Terpakai', 'Total Slot', 'Override']);
+        $csv->insertOne(['Program Studi', 'Jenjang', 'Jurusan', 'Total Booking', 'Booking Aktif', 'Dibatalkan', 'SKS Terpakai', 'Total SKS', 'Override']);
         foreach ($data['per_prodi'] as $row) {
             $csv->insertOne([
                 $row['prodi'],
@@ -267,7 +264,7 @@ class ReportExportService
         }
 
         $csv->insertOne([]);
-        $csv->insertOne(['Gedung', 'Total Booking', 'Slot Terpakai', 'Total Slot Tersedia', 'Utilisasi (%)']);
+        $csv->insertOne(['Gedung', 'Total Booking', 'SKS Terpakai', 'Total SKS Tersedia', 'Utilisasi (%)']);
         foreach ($data['per_gedung'] as $row) {
             $csv->insertOne([
                 $row['nama'],
@@ -279,13 +276,13 @@ class ReportExportService
         }
 
         $csv->insertOne([]);
-        $csv->insertOne(['Ruangan', 'Kode', 'Gedung', 'Jurusan', 'Kapasitas', 'Total Booking', 'Booking Aktif', 'Slot Terpakai']);
+        $csv->insertOne(['Ruangan', 'Kode', 'Gedung', 'Lantai', 'Kapasitas', 'Total Booking', 'Booking Aktif', 'SKS Terpakai']);
         foreach ($data['per_ruangan'] as $row) {
             $csv->insertOne([
                 $row['nama'],
                 $row['kode'],
                 $row['gedung'],
-                $row['jurusan'],
+                $row['lantai'],
                 $row['kapasitas'],
                 $row['total_booking'],
                 $row['booking_aktif'],
@@ -298,8 +295,8 @@ class ReportExportService
         $csv->insertOne(['Total Booking', $r['total_booking']]);
         $csv->insertOne(['Booking Aktif', $r['booking_aktif']]);
         $csv->insertOne(['Booking Dibatalkan', $r['booking_dibatalkan']]);
-        $csv->insertOne(['Slot Terpakai', $r['slot_terpakai']]);
-        $csv->insertOne(['Total Slot Tersedia', $r['total_slot_tersedia']]);
+        $csv->insertOne(['SKS Terpakai', $r['slot_terpakai']]);
+        $csv->insertOne(['Total SKS Tersedia', $r['total_slot_tersedia']]);
         $csv->insertOne(['Utilisasi (%)', $r['utilisasi_persen']]);
         $csv->insertOne(['Total Override', $r['total_override']]);
 

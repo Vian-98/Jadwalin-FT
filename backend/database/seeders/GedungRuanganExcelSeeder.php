@@ -97,7 +97,6 @@ class GedungRuanganExcelSeeder extends Seeder
                 $gedungMap[$kodeGedung] = Gedung::updateOrCreate(['kode' => $kodeGedung], [
                     'nama' => $gedungNama,
                     'kode' => $kodeGedung,
-                    'jurusan_id' => $this->gedungOwnerJurusanId($gedungNama, $jurusanByName),
                 ]);
             }
 
@@ -110,7 +109,6 @@ class GedungRuanganExcelSeeder extends Seeder
                 'nama' => $namaRuang,
                 'kode' => $kode,
                 'gedung_id' => $gedungMap[$kodeGedung]->id,
-                'jurusan_id' => $jurusanByName[$jurusanNama]->id,
                 'lantai' => $lantai,
                 'kapasitas' => (int) round((float) ($data['E'] ?? 0)),
                 'fasilitas' => [
@@ -200,21 +198,6 @@ class GedungRuanganExcelSeeder extends Seeder
         ];
 
         return $map[$nama] ?? strtoupper(preg_replace('/[^A-Za-z0-9]/', '', $nama));
-    }
-
-    private function gedungOwnerJurusanId(string $gedungNama, array $jurusanByName): ?int
-    {
-        $owner = match ($gedungNama) {
-            'Gedung L' => 'Teknik Kimia',
-            'Gedung B' => 'Arsitektur',
-            'Gedung E', 'Ruang Baja' => 'Teknik Sipil',
-            'Gedung TG' => 'Teknik Geofisika',
-            // Gedung H dipakai bersama Teknik Mesin & Teknik Elektro; Gedung G dipakai Geodesi & Geofisika.
-            // Kepemilikan ruangan tetap ditentukan oleh ruangan.jurusan_id.
-            default => null,
-        };
-
-        return $owner ? $jurusanByName[$owner]->id : null;
     }
 
     private function mapKondisi(string $raw): string

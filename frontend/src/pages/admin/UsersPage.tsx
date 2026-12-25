@@ -281,7 +281,7 @@ export default function UsersPage() {
                         {item.must_change_password ? (
                           <Badge tone="warning">Wajib ganti password</Badge>
                         ) : (
-                          <span className="muted" style={{ fontSize: 12.5 }}>
+                          <span className="muted" style={{ fontSize: 13 }}>
                             Dibuat {formatDate(item.created_at, 'dd MMM yyyy')}
                           </span>
                         )}
@@ -550,7 +550,7 @@ function UserFormDrawer({
             <span>
               <strong>{form.is_active ? 'Akun aktif' : 'Akun nonaktif'}</strong>
               <br />
-              <span className="muted" style={{ fontSize: 12.5 }}>
+              <span className="muted" style={{ fontSize: 13 }}>
                 {form.is_active ? (
                   <>
                     <UserCheck size={12} style={{ display: 'inline', verticalAlign: '-2px', marginRight: 4 }} />
@@ -568,7 +568,7 @@ function UserFormDrawer({
         ) : null}
 
         {isEdit ? (
-          <p className="muted" style={{ fontSize: 12.5 }}>
+          <p className="muted" style={{ fontSize: 13 }}>
             Terakhir diperbarui {formatDateTime(editing?.created_at)} • Gunakan tombol reset password pada tabel untuk
             mengirim tautan reset ke email pengguna.
           </p>

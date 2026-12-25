@@ -20,23 +20,48 @@ class SlotGeneratorService
         0 => 'Minggu',
     ];
 
+    public const MENIT_PER_SKS = 50;
+
     /**
-     * Bangun daftar jam slot (50 menit, tanpa jeda) dari jam mulai s.d. jam akhir operasional.
+     * Sesi kuliah tetap per hari. Satu booking = tepat satu sesi; 12.00-13.00 adalah isoma.
+     */
+    public const SESI = [
+        ['kategori' => 'pagi', 'jam_mulai' => '07:30', 'jam_selesai' => '10:00', 'sks' => 3],
+        ['kategori' => 'pagi', 'jam_mulai' => '10:00', 'jam_selesai' => '11:40', 'sks' => 2],
+        ['kategori' => 'siang', 'jam_mulai' => '13:00', 'jam_selesai' => '15:30', 'sks' => 3],
+        ['kategori' => 'siang', 'jam_mulai' => '15:30', 'jam_selesai' => '17:10', 'sks' => 2],
+    ];
+
+    /**
+     * Sesi yang memuat rentang jam tertentu, atau null bila di luar sesi (mis. isoma).
+     */
+    public static function sesiUntuk(string $jamMulai, string $jamSelesai): ?array
+    {
+        foreach (self::SESI as $sesi) {
+            if (substr($jamMulai, 0, 5) >= $sesi['jam_mulai'] && substr($jamSelesai, 0, 5) <= $sesi['jam_selesai']) {
+                return $sesi;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Slot dasar 50 menit (1 SKS) penyusun setiap sesi.
      *
      * @return array<int, array{jam_mulai: string, jam_selesai: string}>
      */
-    public function slotTimes(PeriodeWar $periode): array
+    public function slotTimes(): array
     {
-        $start = $this->toMinutes((string) $periode->jam_mulai_operasional);
-        $end = $this->toMinutes((string) $periode->jam_akhir_operasional);
-        $duration = max(1, (int) $periode->durasi_slot_menit);
-
         $times = [];
-        for ($m = $start; $m + $duration <= $end; $m += $duration) {
-            $times[] = [
-                'jam_mulai' => $this->fromMinutes($m),
-                'jam_selesai' => $this->fromMinutes($m + $duration),
-            ];
+        foreach (self::SESI as $sesi) {
+            $mulai = $this->toMinutes($sesi['jam_mulai']);
+            for ($i = 0; $i < $sesi['sks']; $i++) {
+                $times[] = [
+                    'jam_mulai' => $this->fromMinutes($mulai + $i * self::MENIT_PER_SKS),
+                    'jam_selesai' => $this->fromMinutes($mulai + ($i + 1) * self::MENIT_PER_SKS),
+                ];
+            }
         }
 
         return $times;
@@ -82,22 +107,6 @@ class SlotGeneratorService
     }
 
     /**
-     * Pola reserved (dipertahankan untuk kompatibilitas unit test helper).
-     *
-     * @return array<int, int>
-     */
-    public function reservedPattern(int $total, int $reservedCount): array
-    {
-        $reservedCount = max(0, min($total, $reservedCount));
-        $pattern = [];
-        for ($i = 0; $i < $total; $i++) {
-            $pattern[$i] = intdiv(($i + 1) * $reservedCount, $total) > intdiv($i * $reservedCount, $total) ? 1 : 0;
-        }
-
-        return $pattern;
-    }
-
-    /**
      * Generate 1 set jadwal mingguan kanonik (Senin–Sabtu) untuk 1 semester penuh.
      * Setiap booking berlaku tetap selama 1 semester (1 semester = 1 kali WAR).
      */
@@ -106,9 +115,9 @@ class SlotGeneratorService
         return DB::transaction(function () use ($periode) {
             RoomSlot::where('periode_war_id', $periode->id)->delete();
 
-            $times = $this->slotTimes($periode);
+            $times = $this->slotTimes();
             $totalPerHari = count($times);
-            $rooms = Ruangan::where('is_active', true)->orderBy('id')->get(['id', 'jurusan_id']);
+            $rooms = Ruangan::where('is_active', true)->orderBy('id')->get(['id']);
             $dayDateMap = $this->canonicalDayDates($periode);
 
             if ($rooms->isEmpty() || $totalPerHari === 0 || $dayDateMap === []) {
@@ -129,7 +138,6 @@ class SlotGeneratorService
                             'tanggal' => $tanggalKanonik,
                             'jam_mulai' => $time['jam_mulai'],
                             'jam_selesai' => $time['jam_selesai'],
-                            'reserved_for_jurusan_id' => null,
                             'status' => 'tersedia',
                             'created_at' => $now,
                             'updated_at' => $now,
@@ -158,19 +166,16 @@ class SlotGeneratorService
      */
     public function preview(PeriodeWar $periode): array
     {
-        $times = $this->slotTimes($periode);
         $rooms = Ruangan::where('is_active', true)->count();
         $jumlahHari = count($this->canonicalDayDates($periode));
-        $slotPerHari = count($times);
-        $persentaseLock = max(0, min(100, (int) $periode->persentase_lock));
+        $sesiPerHari = count(self::SESI);
 
         return [
             'jumlah_hari' => $jumlahHari,
             'jumlah_ruangan' => $rooms,
-            'slot_per_hari' => $slotPerHari,
-            'total_slot' => $jumlahHari * $rooms * $slotPerHari,
-            'slot_reserved_per_ruangan_per_hari' => intdiv($slotPerHari * $persentaseLock, 100),
-            'kuota_maks_luar_per_ruangan_per_hari' => intdiv($slotPerHari * (100 - $persentaseLock), 100),
+            'sesi_per_hari' => $sesiPerHari,
+            'sks_per_hari' => array_sum(array_column(self::SESI, 'sks')),
+            'total_sesi' => $jumlahHari * $rooms * $sesiPerHari,
         ];
     }
 

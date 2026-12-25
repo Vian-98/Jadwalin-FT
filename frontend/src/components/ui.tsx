@@ -443,46 +443,6 @@ export function StatCardSkeleton() {
   );
 }
 
-export function CalendarGridSkeleton({ rooms = 5, slots = 7 }: { rooms?: number; slots?: number }) {
-  return (
-    <div className="stack" style={{ gap: 10 }} role="status" aria-label="Memuat kalender ruangan">
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: `92px repeat(${rooms}, minmax(0, 1fr))`,
-          gap: 8,
-          paddingBottom: 8,
-          borderBottom: '1px solid var(--border)',
-        }}
-      >
-        <Skeleton style={{ height: 42, borderRadius: 10 }} />
-        {Array.from({ length: rooms }).map((_, c) => (
-          <div key={c} className="stack" style={{ gap: 5 }}>
-            <Skeleton style={{ height: 14, width: '72%' }} />
-            <Skeleton style={{ height: 10, width: '52%' }} />
-            <Skeleton style={{ height: 16, width: '64%', borderRadius: 999 }} />
-          </div>
-        ))}
-      </div>
-      {Array.from({ length: slots }).map((_, r) => (
-        <div
-          key={r}
-          style={{
-            display: 'grid',
-            gridTemplateColumns: `92px repeat(${rooms}, minmax(0, 1fr))`,
-            gap: 8,
-          }}
-        >
-          <Skeleton style={{ height: 46, borderRadius: 10 }} />
-          {Array.from({ length: rooms }).map((__, c) => (
-            <Skeleton key={c} style={{ height: 46, borderRadius: 10 }} />
-          ))}
-        </div>
-      ))}
-    </div>
-  );
-}
-
 export function ScheduleListSkeleton({ rows = 4 }: { rows?: number }) {
   return (
     <div className="public-schedule-list" role="status" aria-label="Memuat jadwal">

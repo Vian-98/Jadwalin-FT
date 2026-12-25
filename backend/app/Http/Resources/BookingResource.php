@@ -27,6 +27,7 @@ class BookingResource extends JsonResource
             'jumlah_slot' => $this->jumlah_slot,
             'nama_kegiatan' => $this->nama_kegiatan,
             'nama_dosen' => $this->nama_dosen,
+            'jumlah_mahasiswa' => $this->jumlah_mahasiswa,
             'keterangan' => $this->keterangan,
             'status' => $status,
             'status_label' => match ($status) {

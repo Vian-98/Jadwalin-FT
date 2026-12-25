@@ -2,7 +2,6 @@
 
 namespace Tests\Feature;
 
-use App\Models\Jurusan;
 use App\Models\Prodi;
 use App\Models\RoomSlot;
 use App\Models\Ruangan;
@@ -16,11 +15,12 @@ class KalenderPublicTest extends ApiTestCase
         $periode = $this->makePeriode();
         $teUser = $this->makeStaffProdi('TE-S1');
         $teHeaders = $this->authHeaders($teUser);
-        $room = Ruangan::where('jurusan_id', Jurusan::where('kode', 'TE')->first()->id)->orderBy('id')->firstOrFail();
-        $slots = $this->bookableSlots(Prodi::where('kode', 'TE-S1')->firstOrFail(), $room, now()->toDateString(), 2);
+        $room = $this->ruang();
+        $slots = $this->sesiSlots($room, now()->toDateString());
 
         $booking = $this->withHeaders($teHeaders)->postJson('/api/v1/booking', [
             'room_slot_ids' => array_map(fn ($s) => $s->id, $slots),
+            'jumlah_mahasiswa' => 10,
             'nama_kegiatan' => 'Kuliah Rahasia Teknik Elektro',
             'keterangan' => 'Catatan internal',
         ])->assertStatus(201);
@@ -42,7 +42,8 @@ class KalenderPublicTest extends ApiTestCase
             ->assertOk()
             ->assertJsonPath('data.periode.id', $periode->id)
             ->assertJsonPath('data.is_hari_operasional', true)
-            ->assertJsonCount(14, 'data.times');
+            ->assertJsonCount(4, 'data.times')
+            ->assertJsonCount(4, 'data.slots');
 
         $teSlots = collect($teKalender->json('data.slots'));
         $teBooked = $teSlots->firstWhere('id', $slots[0]->id);
@@ -53,16 +54,12 @@ class KalenderPublicTest extends ApiTestCase
         $this->assertSame($booking['id'], $teBooked['booking']['booking_id']);
         $this->assertTrue($teBooked['booking']['milik_sendiri']);
 
-        // Slot kosong tampil bersih 'kosong' tanpa pre-marking jurusan; info kuota ada di room_quotas.
         $emptySlot = $teSlots->first(fn ($s) => $s['status'] === 'tersedia');
         $this->assertNotNull($emptySlot);
         $this->assertSame('kosong', $emptySlot['display_status']);
         $this->assertSame('Kosong', $emptySlot['label']);
-        $this->assertNull($emptySlot['reserved_for_jurusan_id']);
+        $this->assertCount($emptySlot['sks'], $emptySlot['slot_ids']);
         $this->assertTrue($emptySlot['can_book']);
-        $this->assertSame(7, $teKalender->json("data.room_quotas.{$room->id}.max_external"));
-        $this->assertSame(0, $teKalender->json("data.room_quotas.{$room->id}.used_external"));
-        $this->assertSame(2, $teKalender->json("data.room_quotas.{$room->id}.used_owner"));
 
         // Staff TS (prodi lain) → booking dimasking & slot kosong tetap tampil 'kosong'.
         $tsKalender = $this->withHeaders($tsHeaders)
@@ -83,22 +80,21 @@ class KalenderPublicTest extends ApiTestCase
         $this->assertSame('kosong', $tsEmpty['display_status']);
         $this->assertTrue($tsEmpty['can_book']);
 
-        // Filter sesi pagi hanya mengembalikan slot < 12:30 (6 slot)
+        // Filter sesi pagi hanya mengembalikan 2 sesi
         $pagiKalender = $this->withHeaders($tsHeaders)
             ->getJson("/api/v1/kalender?periode_war_id={$periode->id}&tanggal={$today}&ruangan_id={$room->id}&sesi=pagi")
             ->assertOk()
-            ->assertJsonCount(6, 'data.times')
-            ->assertJsonCount(6, 'data.slots');
+            ->assertJsonCount(2, 'data.times')
+            ->assertJsonCount(2, 'data.slots');
         $this->assertSame('pagi', $pagiKalender->json('data.sesi'));
 
-        // Quick War Search untuk jam kosong (2 SKS)
-        $quickSearch = $this->withHeaders($tsHeaders)
-            ->getJson("/api/v1/kalender/quick-search?periode_war_id={$periode->id}&tanggal={$today}&jam_mulai=10:00&jumlah_slot=2&ruangan_id={$room->id}")
-            ->assertOk();
-        $foundQuick = collect($quickSearch->json('data.results'))->firstWhere('ruangan.id', $room->id);
-        $this->assertNotNull($foundQuick);
-        $this->assertTrue($foundQuick['eligible']);
-        $this->assertCount(2, $foundQuick['slot_ids']);
+        // Filter jumlah mahasiswa: ruangan terlalu kecil atau di bawah batas minimal tidak ditampilkan.
+        $room->update(['kapasitas' => 50, 'minimal_mahasiswa' => 30]);
+        foreach ([29 => 0, 30 => 1, 50 => 1, 51 => 0] as $jumlah => $hasil) {
+            $this->withHeaders($tsHeaders)
+                ->getJson("/api/v1/kalender?periode_war_id={$periode->id}&ruangan_id={$room->id}&jumlah_mahasiswa={$jumlah}")
+                ->assertOk()->assertJsonCount($hasil, 'data.rooms');
+        }
 
         // Dekanat melihat semua tanpa masking.
         $dekanatKalender = $this->withHeaders($dekanatHeaders)
@@ -132,11 +128,11 @@ class KalenderPublicTest extends ApiTestCase
             ->getJson("/api/v1/ruangan/{$room->id}/slots?periode_war_id={$periode->id}&tanggal_mulai={$today}&tanggal_selesai={$today}")
             ->assertOk()
             ->assertJsonPath('data.ruangan.id', $room->id);
-        $this->assertCount(14, $detail->json('data.slots'));
+        $this->assertCount(10, $detail->json('data.slots'));
 
         // Filter tanpa hasil.
         $this->withHeaders($headers)
-            ->getJson("/api/v1/kalender?periode_war_id={$periode->id}&tanggal={$today}&kapasitas_min=99999")
+            ->getJson("/api/v1/kalender?periode_war_id={$periode->id}&tanggal={$today}&jumlah_mahasiswa=99999")
             ->assertOk()
             ->assertJsonCount(0, 'data.rooms')
             ->assertJsonCount(0, 'data.slots');
@@ -152,14 +148,15 @@ class KalenderPublicTest extends ApiTestCase
             ->assertJsonPath('data.id', $periode->id)
             ->assertJsonPath('data.status', 'aktif')
             ->assertJsonPath('data.jumlah_ruangan', 55)
-            ->assertJsonPath('data.slot_per_hari', 14);
+            ->assertJsonPath('data.sesi_per_hari', 4);
 
         $this->getJson('/api/v1/public/filter-options')
             ->assertOk()
             ->assertJsonCount(55, 'data.ruangan')
             ->assertJsonCount(7, 'data.gedung')
             ->assertJsonCount(7, 'data.jurusan')
-            ->assertJsonCount(18, 'data.prodi');
+            ->assertJsonCount(18, 'data.prodi')
+            ->assertJsonStructure(['data' => ['ruangan' => [['lantai', 'kapasitas', 'minimal_mahasiswa', 'fasilitas', 'kondisi']]]]);
 
         $jadwal = $this->getJson('/api/v1/public/jadwal')
             ->assertOk()

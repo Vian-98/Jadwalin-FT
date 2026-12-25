@@ -19,7 +19,6 @@ class RoomSlot extends Model
         'tanggal',
         'jam_mulai',
         'jam_selesai',
-        'reserved_for_jurusan_id',
         'status',
     ];
 
@@ -40,11 +39,6 @@ class RoomSlot extends Model
     public function periodeWar(): BelongsTo
     {
         return $this->belongsTo(PeriodeWar::class);
-    }
-
-    public function reservedForJurusan(): BelongsTo
-    {
-        return $this->belongsTo(Jurusan::class, 'reserved_for_jurusan_id');
     }
 
     public function bookingSlots(): HasMany

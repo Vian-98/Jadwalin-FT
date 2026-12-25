@@ -3,7 +3,8 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { AlertTriangle, ArrowLeftRight, Trash2 } from 'lucide-react';
 import { api, parseApiError } from '@/lib/api';
 import type { Booking } from '@/lib/types';
-import { Alert, Badge, BookingStatusBadge, Button, EmptyState, Skeleton, SlideOver, Textarea } from '@/components/ui';
+import { Alert, Badge, BookingStatusBadge, Button, EmptyState, Input, Skeleton, SlideOver, Textarea } from '@/components/ui';
+import { lokasiRuangan } from '@/components/RoomDetail';
 import { useAuthStore, isDekanat } from '@/stores/auth';
 import { useToastStore } from '@/stores/toast';
 import { formatDateLong, formatDateTime, formatTimeRange } from '@/lib/format';
@@ -23,6 +24,7 @@ export default function BookingDetailDrawer({
   const dekanat = isDekanat(user);
   const toast = useToastStore();
   const [alasan, setAlasan] = useState('');
+  const [jumlah, setJumlah] = useState('');
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -52,6 +54,20 @@ export default function BookingDetailDrawer({
     onError: (err) => setError(parseApiError(err).message),
   });
 
+  useEffect(() => {
+    setJumlah(booking?.jumlah_mahasiswa ? String(booking.jumlah_mahasiswa) : '');
+  }, [booking]);
+
+  const jumlahMutation = useMutation({
+    mutationFn: () => api.patch(`/booking/${bookingId}/mahasiswa`, { jumlah_mahasiswa: Number(jumlah) }),
+    onSuccess: () => {
+      toast.success('Jumlah mahasiswa diperbarui.');
+      bookingQuery.refetch();
+      onMutated();
+    },
+    onError: (err) => setError(parseApiError(err).message),
+  });
+
   const confirmed = booking?.status === 'confirmed';
   const canCancel = confirmed && (dekanat || booking?.prodi_id === user?.prodi_id);
 
@@ -70,7 +86,7 @@ export default function BookingDetailDrawer({
           </Button>
           {booking?.status === 'confirmed' && (dekanat || booking.prodi_id === user?.prodi_id) ? (
             <Button variant="soft" icon={ArrowLeftRight} onClick={() => booking && onMove(booking.id)}>
-              {dekanat ? 'Pindah Slot' : 'Pindah / Ubah Ruangan'}
+              Pindah jadwal
             </Button>
           ) : null}
           {canCancel ? (
@@ -111,13 +127,13 @@ export default function BookingDetailDrawer({
           <div className="row-wrap" style={{ gap: 8 }}>
             <BookingStatusBadge status={booking.status} label={booking.status_label} />
             {booking.is_dekanat_override ? <Badge tone="warning">Override Dekanat</Badge> : null}
-            <Badge tone="default">{booking.jumlah_slot} slot</Badge>
+            <Badge tone="default">{booking.jumlah_slot} SKS</Badge>
           </div>
 
           <div>
             <div style={{ fontWeight: 800, fontSize: 17 }}>{booking.nama_kegiatan}</div>
             {booking.keterangan ? (
-              <p className="secondary" style={{ marginTop: 4, fontSize: 13.5 }}>
+              <p className="secondary" style={{ marginTop: 4, fontSize: 14 }}>
                 {booking.keterangan}
               </p>
             ) : null}
@@ -146,7 +162,16 @@ export default function BookingDetailDrawer({
               <span className="detail-key">Ruangan</span>
               <span className="detail-val">
                 {booking.ruangan?.nama ?? '-'}
-                {booking.ruangan?.gedung ? ` — ${booking.ruangan.gedung.nama}` : ''}
+              </span>
+            </div>
+            <div className="detail-row">
+              <span className="detail-key">Lokasi</span>
+              <span className="detail-val">{lokasiRuangan(booking.ruangan)}</span>
+            </div>
+            <div className="detail-row">
+              <span className="detail-key">Mahasiswa</span>
+              <span className="detail-val">
+                {booking.jumlah_mahasiswa ?? 'Belum diisi'} / {booking.ruangan?.kapasitas ?? '-'} kursi
               </span>
             </div>
             <div className="detail-row">
@@ -188,6 +213,29 @@ export default function BookingDetailDrawer({
             ) : null}
           </div>
 
+          {confirmed && dekanat ? (
+            <form
+              className="inline-form"
+              onSubmit={(event) => {
+                event.preventDefault();
+                setError(null);
+                jumlahMutation.mutate();
+              }}
+            >
+              <Input
+                label="Sesuaikan jumlah mahasiswa"
+                type="number"
+                min={1}
+                max={booking.ruangan?.kapasitas}
+                value={jumlah}
+                onChange={(event) => setJumlah(event.target.value)}
+              />
+              <Button type="submit" variant="secondary" loading={jumlahMutation.isPending} disabled={!jumlah}>
+                Simpan
+              </Button>
+            </form>
+          ) : null}
+
           {canCancel ? (
             <>
               <hr className="divider" />
@@ -200,9 +248,9 @@ export default function BookingDetailDrawer({
                 onChange={(event) => setAlasan(event.target.value)}
                 maxLength={2000}
               />
-              <p className="muted" style={{ fontSize: 12.5 }}>
+              <p className="muted" style={{ fontSize: 13 }}>
                 {dekanat
-                  ? 'Pembatalan oleh Dekanat akan mengirim notifikasi dan email kepada pemesan. Slot akan kembali tersedia.'
+                  ? 'Pembatalan oleh Dekanat akan mengirim notifikasi dan email kepada pemesan. Sesi akan kembali tersedia.'
                   : `Pembatalan dapat dilakukan selama masa War aktif atau paling lambat ${
                       booking.periode_war?.batas_batal_jam ?? 24
                     } jam sebelum jadwal dimulai.`}

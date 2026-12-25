@@ -36,6 +36,7 @@ class RoomSlotResource extends JsonResource
                         'prodi_nama' => $bookingModel->prodi?->nama,
                         'prodi_jenjang' => $bookingModel->prodi?->jenjang?->value,
                         'nama_kegiatan' => $bookingModel->nama_kegiatan,
+                        'jumlah_mahasiswa' => $bookingModel->jumlah_mahasiswa,
                         'nama_dosen' => $bookingModel->nama_dosen,
                         'keterangan' => $bookingModel->keterangan,
                         'milik_sendiri' => $isOwn,
@@ -48,7 +49,6 @@ class RoomSlotResource extends JsonResource
 
         $canBook = $user !== null && $status === 'tersedia';
         $jamMulaiShort = substr((string) $this->jam_mulai, 0, 5);
-        $canStartBooking = $canBook && $jamMulaiShort < '17:00';
         $hariKe = (int) ($this->hari_ke ?: ($this->tanggal?->dayOfWeekIso ?? 1));
 
         $label = match ($displayStatus) {
@@ -70,10 +70,7 @@ class RoomSlotResource extends JsonResource
             'jam_selesai_detik' => (string) $this->jam_selesai,
             'status' => $status,
             'display_status' => $displayStatus,
-            'reserved_for_jurusan_id' => null,
-            'reserved_for_jurusan' => null,
             'can_book' => $canBook,
-            'can_start_booking' => $canStartBooking,
             'is_masked' => $masked,
             'label' => $label,
             'booking' => $booking,

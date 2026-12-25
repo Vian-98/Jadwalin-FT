@@ -300,10 +300,10 @@ export default function MasterProdiPage() {
             <span>
               <strong>Peserta War</strong>
               <br />
-              <span className="muted" style={{ fontSize: 12.5 }}>Dapat memiliki akun Staff Prodi dan mengajukan booking ruangan.</span>
+              <span className="muted" style={{ fontSize: 13 }}>Dapat memiliki akun Staff Prodi dan mengajukan booking ruangan.</span>
             </span>
           </label>
-          <p className="muted" style={{ fontSize: 12.5 }}>
+          <p className="muted" style={{ fontSize: 13 }}>
             Program studi yang masih memiliki akun atau riwayat booking tidak dapat dihapus.
           </p>
         </form>

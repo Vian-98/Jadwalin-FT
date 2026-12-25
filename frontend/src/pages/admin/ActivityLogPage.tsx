@@ -65,6 +65,7 @@ function actionLabel(action: string): string {
     'booking.created': 'Booking dibuat',
     'booking.cancelled_by_prodi': 'Booking dibatalkan prodi',
     'booking.cancelled_by_dekanat': 'Booking dibatalkan dekanat',
+    'booking.students_updated': 'Jumlah mahasiswa disesuaikan',
     'booking.override_moved': 'Booking dipindah (override)',
     'periode.created': 'Periode dibuat',
     'periode.updated': 'Periode diperbarui',
@@ -363,7 +364,7 @@ function FragmentRow({
           <div className="row-wrap" style={{ gap: 6 }}>
             <Badge tone={actionTone(log.action)}>{actionLabel(log.action)}</Badge>
             {hasMetadata ? (
-              <span className="muted" style={{ fontSize: 11.5 }}>
+              <span className="muted" style={{ fontSize: 13 }}>
                 <Activity size={11} style={{ display: 'inline', verticalAlign: '-1px', marginRight: 3 }} />
                 metadata
               </span>
@@ -376,7 +377,7 @@ function FragmentRow({
         <td data-label="Entitas">
           {log.entity_type ? (
             <>
-              <div className="cell-primary" style={{ fontWeight: 600, fontSize: 13 }}>
+              <div className="cell-primary" style={{ fontWeight: 600, fontSize: 14 }}>
                 {log.entity_type}
               </div>
               <div className="cell-sub mono">
@@ -388,7 +389,7 @@ function FragmentRow({
           )}
         </td>
         <td data-label="IP">
-          <span className="mono" style={{ fontSize: 12.5 }}>
+          <span className="mono" style={{ fontSize: 13 }}>
             <Globe size={12} style={{ display: 'inline', verticalAlign: '-2px', marginRight: 4 }} />
             {log.ip_address ?? '—'}
           </span>
@@ -398,7 +399,7 @@ function FragmentRow({
         <tr>
           <td colSpan={6} style={{ background: 'var(--surface-subtle)', borderTop: 0 }}>
             <div className="stack" style={{ gap: 12, padding: '4px 0' }}>
-              <div className="row-wrap" style={{ gap: 16, fontSize: 12.5 }}>
+              <div className="row-wrap" style={{ gap: 16, fontSize: 13 }}>
                 <span className="muted">
                   <ShieldCheck size={13} style={{ display: 'inline', verticalAlign: '-2px', marginRight: 4 }} />
                   Log ID: <strong className="mono">#{log.id}</strong>

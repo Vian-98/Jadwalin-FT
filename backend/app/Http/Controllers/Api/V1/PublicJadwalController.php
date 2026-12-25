@@ -46,7 +46,7 @@ class PublicJadwalController extends Controller
                 'is_dalam_rentang_war' => $periode->isDalamRentangWar(),
                 'status' => $periode->status->value,
                 'jumlah_ruangan' => Ruangan::where('is_active', true)->count(),
-                'slot_per_hari' => intdiv($this->minutes((string) $periode->jam_akhir_operasional) - $this->minutes((string) $periode->jam_mulai_operasional), max(1, (int) $periode->durasi_slot_menit)),
+                'sesi_per_hari' => count(SlotGeneratorService::SESI),
             ];
         });
 
@@ -61,8 +61,8 @@ class PublicJadwalController extends Controller
                 'jurusan' => Jurusan::orderBy('nama')->get(['id', 'nama', 'nama_singkat', 'kode']),
                 'prodi' => Prodi::where('is_war_eligible', true)->with('jurusan:id,nama,nama_singkat')
                     ->orderBy('nama')->get(['id', 'nama', 'jenjang', 'kode', 'jurusan_id']),
-                'ruangan' => Ruangan::where('is_active', true)->with('gedung:id,nama,kode,jurusan_id')
-                    ->orderBy('nama')->get(['id', 'nama', 'kode', 'gedung_id', 'jurusan_id', 'kapasitas']),
+                'ruangan' => Ruangan::where('is_active', true)->orderBy('nama')
+                    ->get(['id', 'nama', 'kode', 'gedung_id', 'lantai', 'kapasitas', 'minimal_mahasiswa', 'fasilitas', 'kondisi', 'catatan']),
             ];
         });
 
@@ -144,6 +144,7 @@ class PublicJadwalController extends Controller
                 'jam_mulai' => substr((string) $b->jam_mulai, 0, 5),
                 'jam_selesai' => substr((string) $b->jam_selesai, 0, 5),
                 'jumlah_slot' => $b->jumlah_slot,
+                'jumlah_mahasiswa' => $b->jumlah_mahasiswa,
                 'nama_kegiatan' => $b->nama_kegiatan,
                 'nama_dosen' => $b->nama_dosen,
                 'prodi' => $b->prodi ? [
@@ -158,6 +159,7 @@ class PublicJadwalController extends Controller
                     'nama' => $b->ruangan->nama,
                     'kode' => $b->ruangan->kode,
                     'kapasitas' => $b->ruangan->kapasitas,
+                    'lantai' => $b->ruangan->lantai,
                     'gedung' => $b->ruangan->gedung ? [
                         'id' => $b->ruangan->gedung->id,
                         'nama' => $b->ruangan->gedung->nama,
@@ -238,12 +240,5 @@ class PublicJadwalController extends Controller
         }
 
         return $this->scheduleExport->toCsv($bookings, 'jadwal-publik-ft');
-    }
-
-    private function minutes(string $time): int
-    {
-        [$h, $m] = array_map('intval', explode(':', $time));
-
-        return $h * 60 + $m;
     }
 }
