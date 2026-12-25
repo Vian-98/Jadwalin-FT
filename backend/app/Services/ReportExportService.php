@@ -225,8 +225,9 @@ class ReportExportService
                     'series' => $perJurusan->pluck('slot_terpakai')->all(),
                 ],
                 'pie_prodi' => [
-                    'labels' => $perProdi->pluck('prodi')->all(),
+                    'labels' => $perProdi->map(fn ($row) => trim($row['jenjang'].' '.$row['prodi']))->all(),
                     'series' => $perProdi->pluck('slot_terpakai')->all(),
+                    'booking' => $perProdi->pluck('total_booking')->all(),
                 ],
             ],
             'generated_at' => now()->toIso8601String(),

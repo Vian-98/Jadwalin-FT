@@ -416,7 +416,7 @@ export interface LaporanData {
   charts: {
     bar_gedung: { labels: string[]; series: number[] };
     bar_jurusan: { labels: string[]; series: number[] };
-    pie_prodi: { labels: string[]; series: number[] };
+    pie_prodi: { labels: string[]; series: number[]; booking: number[] };
   };
   generated_at: string;
 }

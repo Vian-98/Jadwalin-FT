@@ -91,6 +91,12 @@ class ReportDashboardTest extends ApiTestCase
         $this->assertSame(1, $response->json('meta.total'));
         $this->assertSame('Teknik Elektro', $response->json('data.per_prodi.0.prodi'));
         $this->assertSame(2, $response->json('data.per_prodi.0.slot_terpakai'));
+        // Grafik memuat semua prodi, tidak terpotong halaman tabel
+        $this->assertSame(
+            $response->json('data.ringkasan.slot_terpakai'),
+            array_sum($response->json('data.charts.pie_prodi.series')),
+        );
+        $this->assertCount(count($response->json('data.charts.pie_prodi.labels')), $response->json('data.charts.pie_prodi.booking'));
 
         // Filter prodi lain → kosong.
         $this->withHeaders($headers)->getJson('/api/v1/laporan/penggunaan?prodi_id='.Prodi::where('kode', 'TS-S1')->first()->id)

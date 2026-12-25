@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
   BarChart3,
@@ -7,26 +7,13 @@ import {
   Download,
   FileSpreadsheet,
   FileText,
-  Filter,
   GraduationCap,
   LayoutGrid,
   Percent,
-  RotateCcw,
   ShieldAlert,
+  SlidersHorizontal,
+  X,
 } from 'lucide-react';
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Cell,
-  Legend,
-  Pie,
-  PieChart,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from 'recharts';
 import { api, parseApiError } from '@/lib/api';
 import type {
   Gedung,
@@ -52,7 +39,7 @@ import {
   cn,
 } from '@/components/ui';
 import { useToastStore } from '@/stores/toast';
-import { formatDateTime, formatNumber, formatPercent } from '@/lib/format';
+import { formatDate, formatDateTime, formatNumber, formatPercent } from '@/lib/format';
 
 interface ReportFilters {
   periode_war_id: string;
@@ -65,6 +52,12 @@ interface ReportFilters {
   status: string;
 }
 
+const STATUS_BOOKING: Record<string, string> = {
+  confirmed: 'Terkonfirmasi',
+  cancelled_by_prodi: 'Dibatalkan Prodi',
+  cancelled_by_dekanat: 'Dibatalkan Dekanat',
+};
+
 const emptyFilters: ReportFilters = {
   periode_war_id: '',
   gedung_id: '',
@@ -76,31 +69,7 @@ const emptyFilters: ReportFilters = {
   status: '',
 };
 
-const CHART_COLORS = [
-  '#0d47a1',
-  '#d4af37',
-  '#0f766e',
-  '#b45309',
-  '#be123c',
-  '#1d4ed8',
-  '#7c3aed',
-  '#0891b2',
-  '#64748b',
-  '#a16207',
-];
-
-const tooltipStyle = {
-  background: 'var(--surface)',
-  border: '1px solid var(--border)',
-  borderRadius: 12,
-  fontSize: 13,
-  color: 'var(--text-primary)',
-  boxShadow: 'var(--shadow-pop)',
-};
-
-function shortLabel(value: string, max = 18): string {
-  return value.length > max ? `${value.slice(0, max - 1)}…` : value;
-}
+const tahunLengkap = (tanggal: string) => tanggal >= '2000';
 
 function parseFilename(disposition: string | undefined, fallback: string): string {
   if (!disposition) return fallback;
@@ -113,10 +82,56 @@ function parseFilename(disposition: string | undefined, fallback: string): strin
   }
 }
 
+const MAKS_BATANG = 8;
+
+/** Batang mendatar terurut; sisanya digabung supaya label tetap terbaca. */
+function DaftarBatang({ data }: { data: { nama: string; sks: number; booking: number }[] }) {
+  if (data.length === 0) {
+    return <EmptyState icon={BarChart3} title="Belum ada data" description="Belum ada booking sesuai filter laporan." />;
+  }
+  const urut = [...data].sort((a, b) => b.sks - a.sks);
+  const tampil = urut.length > MAKS_BATANG ? urut.slice(0, MAKS_BATANG - 1) : urut;
+  const sisa = urut.slice(tampil.length);
+  const terbesar = Math.max(1, urut[0].sks);
+  return (
+    <ul className="batang">
+      {tampil.map((item) => (
+        <li key={item.nama}>
+          <span className="batang-nama">{item.nama}</span>
+          <span className="batang-nilai">
+            <b>{formatNumber(item.sks)} SKS</b> • {formatNumber(item.booking)} booking
+          </span>
+          <span className="batang-jalur">
+            <span style={{ width: `${(item.sks / terbesar) * 100}%` }} />
+          </span>
+        </li>
+      ))}
+      {sisa.length > 0 ? (
+        <li className="batang-sisa">
+          {sisa.length} lainnya: {formatNumber(sisa.reduce((n, item) => n + item.sks, 0))} SKS. Rinciannya di tabel bawah.
+        </li>
+      ) : null}
+    </ul>
+  );
+}
+
 export default function LaporanPage() {
   const toast = useToastStore();
-  const [draft, setDraft] = useState<ReportFilters>(emptyFilters);
-  const [applied, setApplied] = useState<ReportFilters>(emptyFilters);
+  const [filters, setFilters] = useState<ReportFilters>(emptyFilters);
+  const [bukaFilter, setBukaFilter] = useState(false);
+  const tanggalTerbalik =
+    tahunLengkap(filters.tanggal_mulai) &&
+    tahunLengkap(filters.tanggal_selesai) &&
+    filters.tanggal_selesai < filters.tanggal_mulai;
+  // Tanggal yang belum selesai diketik atau terbalik tidak ikut dikirim
+  const applied = useMemo<ReportFilters>(
+    () => ({
+      ...filters,
+      tanggal_mulai: tahunLengkap(filters.tanggal_mulai) ? filters.tanggal_mulai : '',
+      tanggal_selesai: tahunLengkap(filters.tanggal_selesai) && !tanggalTerbalik ? filters.tanggal_selesai : '',
+    }),
+    [filters, tanggalTerbalik],
+  );
   const [page, setPage] = useState(1);
   const [exporting, setExporting] = useState<'csv' | 'pdf' | null>(null);
   const [activeTab, setActiveTab] = useState<'prodi' | 'ruangan' | 'jurusan' | 'gedung'>('prodi');
@@ -163,42 +178,45 @@ export default function LaporanPage() {
     placeholderData: (previous) => previous,
   });
 
-  useEffect(() => {
-    setPage(1);
-  }, [applied]);
-
   const report = reportQuery.data?.data ?? null;
   const meta = reportQuery.data?.meta ?? null;
 
   const filteredProdi = useMemo(
     () =>
       prodiList.filter(
-        (prodi) => !draft.jurusan_id || String(prodi.jurusan_id) === draft.jurusan_id,
+        (prodi) => !filters.jurusan_id || String(prodi.jurusan_id) === filters.jurusan_id,
       ),
-    [prodiList, draft.jurusan_id],
+    [prodiList, filters.jurusan_id],
   );
 
   const filteredRuangan = useMemo(
     () =>
       ruanganList.filter((room) => {
-        if (draft.gedung_id && String(room.gedung_id) !== draft.gedung_id) return false;
+        if (filters.gedung_id && String(room.gedung_id) !== filters.gedung_id) return false;
         return true;
       }),
-    [ruanganList, draft.gedung_id],
+    [ruanganList, filters.gedung_id],
   );
 
-  const applyFilters = () => {
-    setApplied(draft);
+  const ubah = (isi: Partial<ReportFilters>) => {
+    setFilters((lama) => ({ ...lama, ...isi }));
     setPage(1);
   };
 
-  const resetFilters = () => {
-    setDraft(emptyFilters);
-    setApplied(emptyFilters);
-    setPage(1);
-  };
-
-  const hasActiveFilters = Object.values(applied).some((value) => value !== '');
+  const namaDari = (list: { id: number; nama: string }[], id: string) =>
+    list.find((item) => String(item.id) === id)?.nama ?? '…';
+  const chips: { label: string; hapus: Partial<ReportFilters> }[] = [];
+  if (applied.periode_war_id) chips.push({ label: namaDari(periodeList, applied.periode_war_id), hapus: { periode_war_id: '' } });
+  if (applied.jurusan_id) chips.push({ label: namaDari(jurusanList, applied.jurusan_id), hapus: { jurusan_id: '', prodi_id: '' } });
+  if (applied.gedung_id) chips.push({ label: namaDari(gedungList, applied.gedung_id), hapus: { gedung_id: '', ruangan_id: '' } });
+  if (applied.prodi_id) {
+    const prodi = prodiList.find((item) => String(item.id) === applied.prodi_id);
+    chips.push({ label: prodi ? `${prodi.jenjang} ${prodi.nama}` : '…', hapus: { prodi_id: '' } });
+  }
+  if (applied.ruangan_id) chips.push({ label: namaDari(ruanganList, applied.ruangan_id), hapus: { ruangan_id: '' } });
+  if (applied.status) chips.push({ label: STATUS_BOOKING[applied.status], hapus: { status: '' } });
+  if (applied.tanggal_mulai) chips.push({ label: `Mulai ${formatDate(applied.tanggal_mulai)}`, hapus: { tanggal_mulai: '' } });
+  if (applied.tanggal_selesai) chips.push({ label: `Sampai ${formatDate(applied.tanggal_selesai)}`, hapus: { tanggal_selesai: '' } });
 
   const handleExport = async (format: 'csv' | 'pdf') => {
     setExporting(format);
@@ -248,31 +266,20 @@ export default function LaporanPage() {
     }
   };
 
-  const barGedung = useMemo(() => {
-    if (!report) return [];
-    return report.charts.bar_gedung.labels.map((label, index) => ({
-      name: shortLabel(label, 20),
-      fullName: label,
-      total: report.charts.bar_gedung.series[index] ?? 0,
-      slot: report.per_gedung.find((row) => row.nama === label)?.slot_terpakai ?? 0,
-    }));
-  }, [report]);
-
-  const barJurusan = useMemo(() => {
-    if (!report) return [];
-    return report.charts.bar_jurusan.labels.map((label, index) => ({
-      name: shortLabel(label, 16),
-      fullName: label,
-      value: report.charts.bar_jurusan.series[index] ?? 0,
-    }));
-  }, [report]);
-
-  const pieProdi = useMemo(() => {
-    if (!report) return [];
-    return report.charts.pie_prodi.labels
-      .map((label, index) => ({ name: label, value: report.charts.pie_prodi.series[index] ?? 0 }))
-      .filter((entry) => entry.value > 0);
-  }, [report]);
+  const batang = (nama: string, row: { slot_terpakai: number; total_booking: number }) => ({
+    nama,
+    sks: row.slot_terpakai,
+    booking: row.total_booking,
+  });
+  // per_prodi hanya berisi satu halaman tabel, jadi batangnya memakai data grafik yang lengkap
+  const prodiChart = report?.charts.pie_prodi;
+  const batangProdi = (prodiChart?.labels ?? []).map((nama, i) => ({
+    nama,
+    sks: prodiChart?.series[i] ?? 0,
+    booking: prodiChart?.booking[i] ?? 0,
+  }));
+  const batangJurusan = (report?.per_jurusan ?? []).map((row) => batang(row.nama, row));
+  const batangGedung = (report?.per_gedung ?? []).map((row) => batang(row.nama, row));
 
   const isInitialLoading = reportQuery.isLoading && !report;
 
@@ -282,8 +289,7 @@ export default function LaporanPage() {
         <div>
           <h1 className="page-title">Laporan Penggunaan Ruangan</h1>
           <p className="page-desc">
-            Analisis pemanfaatan ruangan, jumlah booking, dan utilisasi per program studi, jurusan, dan gedung. Ekspor
-            laporan dalam format CSV atau PDF.
+            Hasil ekspor mengikuti filter yang dipilih.
           </p>
         </div>
         <div className="page-actions">
@@ -307,12 +313,12 @@ export default function LaporanPage() {
         </div>
       </div>
 
-      <SectionCard title="Filter Laporan" subtitle="Filter berlaku untuk data laporan dan hasil ekspor.">
-        <div className="toolbar" style={{ marginBottom: 0 }}>
+      <SectionCard>
+        <div className="lap-filter">
           <Select
             label="Periode"
-            value={draft.periode_war_id}
-            onChange={(event) => setDraft({ ...draft, periode_war_id: event.target.value })}
+            value={filters.periode_war_id}
+            onChange={(event) => ubah({ periode_war_id: event.target.value })}
           >
             <option value="">Periode aktif</option>
             {periodeList.map((periode) => (
@@ -322,24 +328,10 @@ export default function LaporanPage() {
             ))}
           </Select>
           <Select
-            label="Gedung"
-            value={draft.gedung_id}
-            onChange={(event) =>
-              setDraft({ ...draft, gedung_id: event.target.value, ruangan_id: '' })
-            }
-          >
-            <option value="">Semua gedung</option>
-            {gedungList.map((gedung) => (
-              <option key={gedung.id} value={gedung.id}>
-                {gedung.nama}
-              </option>
-            ))}
-          </Select>
-          <Select
             label="Jurusan"
-            value={draft.jurusan_id}
+            value={filters.jurusan_id}
             onChange={(event) =>
-              setDraft({ ...draft, jurusan_id: event.target.value, prodi_id: '', ruangan_id: '' })
+              ubah({ jurusan_id: event.target.value, prodi_id: '' })
             }
           >
             <option value="">Semua jurusan</option>
@@ -350,60 +342,94 @@ export default function LaporanPage() {
             ))}
           </Select>
           <Select
-            label="Program Studi"
-            value={draft.prodi_id}
-            onChange={(event) => setDraft({ ...draft, prodi_id: event.target.value })}
+            label="Gedung"
+            value={filters.gedung_id}
+            onChange={(event) =>
+              ubah({ gedung_id: event.target.value, ruangan_id: '' })
+            }
           >
-            <option value="">Semua prodi</option>
-            {filteredProdi.map((prodi) => (
-              <option key={prodi.id} value={prodi.id}>
-                {prodi.jenjang} {prodi.nama}
+            <option value="">Semua gedung</option>
+            {gedungList.map((gedung) => (
+              <option key={gedung.id} value={gedung.id}>
+                {gedung.nama}
               </option>
             ))}
           </Select>
-          <Select
-            label="Ruangan"
-            value={draft.ruangan_id}
-            onChange={(event) => setDraft({ ...draft, ruangan_id: event.target.value })}
+          <Button
+            variant="secondary"
+            icon={SlidersHorizontal}
+            aria-expanded={bukaFilter}
+            aria-controls="filter-lain"
+            onClick={() => setBukaFilter(!bukaFilter)}
           >
-            <option value="">Semua ruangan</option>
-            {filteredRuangan.map((room) => (
-              <option key={room.id} value={room.id}>
-                {room.nama} — {room.gedung?.nama ?? ''}
-              </option>
-            ))}
-          </Select>
-          <Select
-            label="Status Booking"
-            value={draft.status}
-            onChange={(event) => setDraft({ ...draft, status: event.target.value })}
-          >
-            <option value="">Semua status</option>
-            <option value="confirmed">Terkonfirmasi</option>
-            <option value="cancelled_by_prodi">Dibatalkan Prodi</option>
-            <option value="cancelled_by_dekanat">Dibatalkan Dekanat</option>
-          </Select>
-          <Input
-            label="Tanggal mulai"
-            type="date"
-            value={draft.tanggal_mulai}
-            onChange={(event) => setDraft({ ...draft, tanggal_mulai: event.target.value })}
-          />
-          <Input
-            label="Tanggal selesai"
-            type="date"
-            value={draft.tanggal_selesai}
-            onChange={(event) => setDraft({ ...draft, tanggal_selesai: event.target.value })}
-          />
-          <div className="row" style={{ gap: 8, alignItems: 'flex-end' }}>
-            <Button icon={Filter} onClick={applyFilters} loading={reportQuery.isFetching && !isInitialLoading}>
-              Terapkan
-            </Button>
-            <Button variant="ghost" icon={RotateCcw} onClick={resetFilters} disabled={!hasActiveFilters && !Object.values(draft).some(Boolean)}>
-              Reset
-            </Button>
+            {bukaFilter ? 'Tutup' : 'Filter lain'}
+          </Button>
+        </div>
+        <div id="filter-lain" className={cn('lap-lipat', bukaFilter && 'buka')}>
+          <div>
+            <div className="lap-filter lap-filter-lain">
+              <Select
+                label="Program Studi"
+                value={filters.prodi_id}
+                onChange={(event) => ubah({ prodi_id: event.target.value })}
+              >
+                <option value="">Semua prodi</option>
+                {filteredProdi.map((prodi) => (
+                  <option key={prodi.id} value={prodi.id}>
+                    {prodi.jenjang} {prodi.nama}
+                  </option>
+                ))}
+              </Select>
+              <Select
+                label="Ruangan"
+                value={filters.ruangan_id}
+                onChange={(event) => ubah({ ruangan_id: event.target.value })}
+              >
+                <option value="">Semua ruangan</option>
+                {filteredRuangan.map((room) => (
+                  <option key={room.id} value={room.id}>
+                    {room.nama} — {room.gedung?.nama ?? ''}
+                  </option>
+                ))}
+              </Select>
+              <Select
+                label="Status Booking"
+                value={filters.status}
+                onChange={(event) => ubah({ status: event.target.value })}
+              >
+                <option value="">Semua status</option>
+                {Object.entries(STATUS_BOOKING).map(([nilai, label]) => (
+                  <option key={nilai} value={nilai}>{label}</option>
+                ))}
+              </Select>
+              <Input
+                label="Tanggal mulai"
+                type="date"
+                value={filters.tanggal_mulai}
+                onChange={(event) => ubah({ tanggal_mulai: event.target.value })}
+              />
+              <Input
+                label="Tanggal selesai"
+                type="date"
+                error={tanggalTerbalik ? 'Harus setelah tanggal mulai' : undefined}
+                value={filters.tanggal_selesai}
+                onChange={(event) => ubah({ tanggal_selesai: event.target.value })}
+              />
+            </div>
           </div>
         </div>
+        {chips.length > 0 ? (
+          <div className="lap-chips">
+            {chips.map((chip) => (
+              <button key={Object.keys(chip.hapus)[0]} type="button" onClick={() => ubah(chip.hapus)} aria-label={`Hapus filter ${chip.label}`}>
+                {chip.label} <X size={14} aria-hidden />
+              </button>
+            ))}
+            <button type="button" className="link-btn" onClick={() => ubah(emptyFilters)}>
+              Hapus semua
+            </button>
+          </div>
+        ) : null}
       </SectionCard>
 
       {isInitialLoading ? (
@@ -440,7 +466,6 @@ export default function LaporanPage() {
                   ? `${report.periode.nama} • ${report.periode.semester} ${report.periode.tahun_akademik}`
                   : 'Tidak ada periode aktif'}
               </Badge>
-              {hasActiveFilters ? <Badge tone="info">Filter aktif</Badge> : null}
             </div>
             <span className="muted" style={{ fontSize: 13 }}>
               <CalendarRange size={13} style={{ display: 'inline', verticalAlign: '-2px', marginRight: 5 }} />
@@ -480,103 +505,16 @@ export default function LaporanPage() {
           </div>
 
           <div className="grid grid-2">
-            <SectionCard title="Booking per Gedung" subtitle="Jumlah booking berdasarkan gedung ruangan">
-              {barGedung.length === 0 ? (
-                <EmptyState icon={BarChart3} title="Belum ada data" description="Belum ada booking sesuai filter laporan." />
-              ) : (
-                <div className="chart-box">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={barGedung} margin={{ top: 8, right: 12, left: -16, bottom: 26 }}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
-                      <XAxis
-                        dataKey="name"
-                        tick={{ fontSize: 13, fill: 'var(--text-muted)' }}
-                        interval={0}
-                        angle={-18}
-                        textAnchor="end"
-                        height={52}
-                      />
-                      <YAxis allowDecimals={false} tick={{ fontSize: 13, fill: 'var(--text-muted)' }} />
-                      <Tooltip
-                        contentStyle={tooltipStyle}
-                        formatter={(value: number, name) => [formatNumber(value), name === 'total' ? 'Booking' : 'SKS']}
-                        labelFormatter={(_label, payload) =>
-                          (payload?.[0]?.payload as { fullName?: string })?.fullName ?? ''
-                        }
-                      />
-                      <Bar dataKey="total" name="Total Booking" fill="#0d47a1" radius={[8, 8, 0, 0]} maxBarSize={44} />
-                      <Bar dataKey="slot" name="SKS Terpakai" fill="#d4af37" radius={[8, 8, 0, 0]} maxBarSize={44} />
-                    </BarChart>
-                  </ResponsiveContainer>
-                </div>
-              )}
+            <SectionCard title="SKS per Prodi" subtitle="Prodi dengan pemakaian terbanyak">
+              <DaftarBatang data={batangProdi} />
             </SectionCard>
-
-            <SectionCard title="Distribusi SKS per Prodi" subtitle="Program studi dengan SKS terpakai terbanyak">
-              {pieProdi.length === 0 ? (
-                <EmptyState icon={GraduationCap} title="Belum ada SKS terpakai" description="Distribusi akan muncul setelah ada booking aktif." />
-              ) : (
-                <div className="chart-box">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <PieChart>
-                      <Pie
-                        data={pieProdi}
-                        dataKey="value"
-                        nameKey="name"
-                        innerRadius={54}
-                        outerRadius={92}
-                        paddingAngle={2}
-                      >
-                        {pieProdi.map((_entry, index) => (
-                          <Cell key={index} fill={CHART_COLORS[index % CHART_COLORS.length]} />
-                        ))}
-                      </Pie>
-                      <Tooltip
-                        contentStyle={tooltipStyle}
-                        formatter={(value: number) => [`${formatNumber(value)} SKS`, 'Terpakai']}
-                      />
-                      <Legend
-                        wrapperStyle={{ fontSize: 13, color: 'var(--text-secondary)' }}
-                        formatter={(value: string) => shortLabel(value, 22)}
-                      />
-                    </PieChart>
-                  </ResponsiveContainer>
-                </div>
-              )}
+            <SectionCard title="SKS per Jurusan" subtitle="Total SKS terpakai tiap jurusan">
+              <DaftarBatang data={batangJurusan} />
             </SectionCard>
           </div>
 
-          <SectionCard title="Booking per Jurusan" subtitle="Total booking dan SKS terpakai tiap jurusan">
-            {barJurusan.length === 0 ? (
-              <EmptyState icon={BarChart3} title="Belum ada data" description="Belum ada booking sesuai filter laporan." />
-            ) : (
-              <div className="chart-box" style={{ height: 280 }}>
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={barJurusan} margin={{ top: 8, right: 12, left: -16, bottom: 20 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
-                    <XAxis
-                      dataKey="name"
-                      tick={{ fontSize: 13, fill: 'var(--text-muted)' }}
-                      interval={0}
-                      height={42}
-                    />
-                    <YAxis allowDecimals={false} tick={{ fontSize: 13, fill: 'var(--text-muted)' }} />
-                    <Tooltip
-                      contentStyle={tooltipStyle}
-                      formatter={(value: number) => [formatNumber(value), 'Total Booking']}
-                      labelFormatter={(_label, payload) =>
-                        (payload?.[0]?.payload as { fullName?: string })?.fullName ?? ''
-                      }
-                    />
-                    <Bar dataKey="value" name="Total Booking" radius={[8, 8, 0, 0]} maxBarSize={46}>
-                      {barJurusan.map((_entry, index) => (
-                        <Cell key={index} fill={CHART_COLORS[index % CHART_COLORS.length]} />
-                      ))}
-                    </Bar>
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-            )}
+          <SectionCard title="SKS per Gedung" subtitle="Total SKS terpakai tiap gedung">
+            <DaftarBatang data={batangGedung} />
           </SectionCard>
 
           <SectionCard title="Rincian Data" subtitle="Rekap penggunaan ruangan dalam tabel" noPad>

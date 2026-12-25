@@ -7,7 +7,6 @@ import {
   ClipboardList,
   Clock3,
   Globe,
-  History,
   RotateCcw,
   Search,
   ShieldCheck,
@@ -164,12 +163,15 @@ export default function ActivityLogPage() {
   const meta = listQuery.data?.meta ?? null;
   const hasActiveFilters = Object.values(applied).some((value) => value !== '');
 
-  const applyDates = () => {
-    setApplied((previous) => ({
-      ...previous,
-      date_from: filters.date_from,
-      date_to: filters.date_to,
-    }));
+  const terbalik = filters.date_from >= '2000' && filters.date_to >= '2000' && filters.date_to < filters.date_from;
+
+  const ubahTanggal = (isi: { date_from?: string; date_to?: string }) => {
+    const baru = { ...filters, ...isi };
+    setFilters(baru);
+    // Tanggal yang belum selesai diketik atau terbalik tidak ikut dikirim
+    const dari = baru.date_from >= '2000' ? baru.date_from : '';
+    const sampai = baru.date_to >= '2000' && baru.date_to >= dari ? baru.date_to : '';
+    setApplied((previous) => ({ ...previous, date_from: dari, date_to: sampai }));
   };
 
   const resetFilters = () => {
@@ -190,15 +192,14 @@ export default function ActivityLogPage() {
         </div>
       </div>
 
-      <SectionCard title="Filter Log" subtitle="Telusuri aktivitas berdasarkan aksi, kata kunci, atau rentang tanggal.">
-        <div className="toolbar" style={{ marginBottom: 0 }}>
+      <SectionCard>
+        <div className="filter-rapi empat">
           <Input
-            fieldClassName="field-search"
+            label="Cari"
             icon={Search}
-            placeholder="Cari aksi atau tipe entitas…"
+            placeholder="Aksi atau entitas"
             value={filters.search}
             onChange={(event) => setFilters({ ...filters, search: event.target.value })}
-            aria-label="Cari log aktivitas"
           />
           <Select
             label="Jenis Aksi"
@@ -220,21 +221,21 @@ export default function ActivityLogPage() {
             label="Dari tanggal"
             type="date"
             value={filters.date_from}
-            onChange={(event) => setFilters({ ...filters, date_from: event.target.value })}
+            onChange={(event) => ubahTanggal({ date_from: event.target.value })}
           />
           <Input
             label="Sampai tanggal"
             type="date"
+            error={terbalik ? 'Harus setelah tanggal awal' : undefined}
             value={filters.date_to}
-            onChange={(event) => setFilters({ ...filters, date_to: event.target.value })}
+            onChange={(event) => ubahTanggal({ date_to: event.target.value })}
           />
-          <Button variant="soft" icon={History} onClick={applyDates}>
-            Terapkan Tanggal
-          </Button>
-          <Button variant="ghost" icon={RotateCcw} onClick={resetFilters} disabled={!hasActiveFilters && !filters.search && !filters.date_from && !filters.date_to && !filters.action}>
-            Reset
-          </Button>
         </div>
+        {hasActiveFilters || Object.values(filters).some(Boolean) ? (
+          <Button variant="ghost" size="sm" icon={RotateCcw} onClick={resetFilters}>
+            Hapus filter
+          </Button>
+        ) : null}
       </SectionCard>
 
       <SectionCard

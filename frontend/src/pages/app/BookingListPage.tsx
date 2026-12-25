@@ -169,8 +169,8 @@ export default function BookingListPage() {
           <h1 className="page-title">{dekanat ? 'Semua Jadwal & Booking' : 'Jadwal & Booking Saya'}</h1>
           <p className="page-desc">
             {dekanat
-              ? 'Kelola seluruh jadwal 1 semester: lihat detail, pindah jadwal, batalkan dengan alasan, atau ekspor ke CSV/PDF.'
-              : 'Lihat jadwal tetap 1 semester prodi Anda, pindah ke ruangan kosong lain, atau ekspor jadwal ke CSV/PDF.'}
+              ? 'Lihat, pindahkan, atau batalkan jadwal selama satu semester.'
+              : 'Jadwal prodi Anda selama satu semester. Bisa dipindah ke sesi kosong lain.'}
           </p>
         </div>
         <div className="page-actions">
@@ -199,14 +199,13 @@ export default function BookingListPage() {
       </div>
 
       <SectionCard>
-        <div className="toolbar" style={{ marginBottom: 0 }}>
+        <div className={cn('filter-rapi', !dekanat && 'empat')}>
           <Input
-            fieldClassName="field-search"
+            label="Cari"
             icon={Search}
-            placeholder="Cari nama kegiatan…"
+            placeholder="Nama kegiatan"
             value={filters.search}
             onChange={(event) => setFilters({ ...filters, search: event.target.value })}
-            aria-label="Cari nama kegiatan"
             action={
               filters.search ? (
                 <button type="button" onClick={() => setFilters({ ...filters, search: '' })} aria-label="Hapus pencarian">
@@ -267,18 +266,20 @@ export default function BookingListPage() {
               </Select>
             </>
           ) : null}
+        </div>
+        {hasActiveFilters ? (
           <Button
             variant="ghost"
+            size="sm"
             icon={RotateCcw}
             onClick={() => {
               setFilters(initialFilters);
               setPage(1);
             }}
-            disabled={!hasActiveFilters}
           >
-            Reset
+            Hapus filter
           </Button>
-        </div>
+        ) : null}
       </SectionCard>
 
       <SectionCard
