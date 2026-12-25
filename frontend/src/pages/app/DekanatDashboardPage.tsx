@@ -30,7 +30,7 @@ import { Badge, Button, EmptyState, SectionCard, Skeleton, StatCard, StatCardSke
 import WarBanner from '@/components/WarBanner';
 import { formatDate, formatDateTime, formatNumber, formatPercent } from '@/lib/format';
 
-const PIE_COLORS = ['#1a2d54', '#d4af37', '#0f766e', '#b45309', '#be123c', '#1d4ed8', '#64748b', '#7c3aed'];
+const PIE_COLORS = ['#0d47a1', '#d4af37', '#0f766e', '#b45309', '#be123c', '#1d4ed8', '#64748b', '#7c3aed'];
 
 export default function DekanatDashboardPage() {
   const { data, isLoading, isError, refetch } = useQuery({
@@ -112,28 +112,28 @@ export default function DekanatDashboardPage() {
       <div className="stats-grid" style={{ marginBottom: 0 }}>
         <StatCard
           label="Booking Aktif"
-          value={formatNumber(data.stats.booking_aktif)}
+          value={data.stats.booking_aktif}
           hint={`Total ${formatNumber(data.stats.total_booking)} booking • ${formatNumber(data.stats.total_booking_dibatalkan)} dibatalkan`}
           icon={CalendarCheck2}
           tone="accent"
         />
         <StatCard
-          label="Slot Terpakai"
-          value={formatNumber(data.stats.total_slot_terpakai)}
-          hint="Akumulasi slot pada booking aktif"
+          label="SKS Terpakai"
+          value={data.stats.total_slot_terpakai}
+          hint="Akumulasi SKS pada booking aktif"
           icon={LayoutGrid}
           tone="success"
         />
         <StatCard
           label="Override Dekanat"
-          value={formatNumber(data.stats.total_override)}
+          value={data.stats.total_override}
           hint="Booking dengan override oleh Staff Dekanat"
           icon={ShieldAlert}
           tone="warning"
         />
         <StatCard
           label="Ruangan Aktif"
-          value={formatNumber(data.stats.total_ruangan)}
+          value={data.stats.total_ruangan}
           hint="Ruangan berstatus aktif di sistem"
           icon={Building2}
           tone="info"
@@ -143,13 +143,13 @@ export default function DekanatDashboardPage() {
       <div className="grid grid-2-1">
         <SectionCard
           title="Utilisasi Ruangan per Gedung"
-          subtitle="Persentase slot terbooking terhadap total slot pada periode aktif"
+          subtitle="Persentase SKS terbooking terhadap total SKS pada periode aktif"
         >
           {barData.length === 0 ? (
             <EmptyState
               icon={Building2}
               title="Belum ada data utilisasi"
-              description="Utilisasi gedung dihitung setelah periode War aktif dan memiliki slot."
+              description="Utilisasi gedung dihitung setelah periode War aktif dan memiliki jadwal."
             />
           ) : (
             <div className="chart-box">
@@ -158,14 +158,14 @@ export default function DekanatDashboardPage() {
                   <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
                   <XAxis
                     dataKey="nama"
-                    tick={{ fontSize: 11.5, fill: 'var(--text-muted)' }}
+                    tick={{ fontSize: 13, fill: 'var(--text-muted)' }}
                     interval={0}
                     angle={-16}
                     textAnchor="end"
                     height={54}
                   />
                   <YAxis
-                    tick={{ fontSize: 11.5, fill: 'var(--text-muted)' }}
+                    tick={{ fontSize: 13, fill: 'var(--text-muted)' }}
                     tickFormatter={(value: number) => `${value}%`}
                     domain={[0, 100]}
                   />
@@ -182,12 +182,12 @@ export default function DekanatDashboardPage() {
           )}
         </SectionCard>
 
-        <SectionCard title="Distribusi Slot per Jurusan" subtitle="Jurusan dengan slot terpakai terbanyak">
+        <SectionCard title="Distribusi SKS per Jurusan" subtitle="Jurusan dengan SKS terpakai terbanyak">
           {pieData.length === 0 ? (
             <EmptyState
               icon={LayoutGrid}
-              title="Belum ada slot terpakai"
-              description="Distribusi slot per jurusan akan muncul setelah ada booking aktif."
+              title="Belum ada SKS terpakai"
+              description="Distribusi SKS per jurusan akan muncul setelah ada booking aktif."
             />
           ) : (
             <>
@@ -199,13 +199,13 @@ export default function DekanatDashboardPage() {
                         <Cell key={index} fill={PIE_COLORS[index % PIE_COLORS.length]} />
                       ))}
                     </Pie>
-                    <Tooltip formatter={(value: number) => [`${formatNumber(value)} slot`, 'Terpakai']} />
+                    <Tooltip formatter={(value: number) => [`${formatNumber(value)} SKS`, 'Terpakai']} />
                   </PieChart>
                 </ResponsiveContainer>
               </div>
               <div className="stack" style={{ gap: 8, marginTop: 10 }}>
                 {pieData.map((entry, index) => (
-                  <div key={entry.name} className="row-between" style={{ fontSize: 13 }}>
+                  <div key={entry.name} className="row-between" style={{ fontSize: 14 }}>
                     <span className="row" style={{ gap: 8 }}>
                       <span
                         style={{
@@ -219,7 +219,7 @@ export default function DekanatDashboardPage() {
                       {entry.name}
                     </span>
                     <span className="mono" style={{ fontWeight: 600 }}>
-                      {formatNumber(entry.value)} slot
+                      {formatNumber(entry.value)} SKS
                     </span>
                   </div>
                 ))}
@@ -232,7 +232,7 @@ export default function DekanatDashboardPage() {
       <div className="grid grid-2-1">
         <SectionCard
           title="Ringkasan per Jurusan"
-          subtitle="Statistik booking aktif dan slot terpakai seluruh jurusan"
+          subtitle="Statistik booking aktif dan SKS terpakai seluruh jurusan"
           noPad
         >
           <div className="table-wrap table-cards" style={{ border: 0, borderRadius: 0 }}>
@@ -242,7 +242,7 @@ export default function DekanatDashboardPage() {
                   <th>Jurusan</th>
                   <th className="num">Total Booking</th>
                   <th className="num">Booking Aktif</th>
-                  <th className="num">Slot Terpakai</th>
+                  <th className="num">SKS Terpakai</th>
                 </tr>
               </thead>
               <tbody>
@@ -258,7 +258,7 @@ export default function DekanatDashboardPage() {
                     <td data-label="Booking Aktif" className="num mono">
                       {formatNumber(row.booking_aktif)}
                     </td>
-                    <td data-label="Slot Terpakai" className="num mono">
+                    <td data-label="SKS Terpakai" className="num mono">
                       {formatNumber(row.slot_terpakai)}
                     </td>
                   </tr>
@@ -287,7 +287,7 @@ export default function DekanatDashboardPage() {
                         display: 'inline-flex',
                         alignItems: 'center',
                         justifyContent: 'center',
-                        fontSize: 12,
+                        fontSize: 13,
                         fontWeight: 700,
                         flex: 'none',
                       }}
@@ -295,17 +295,17 @@ export default function DekanatDashboardPage() {
                       {index + 1}
                     </span>
                     <div style={{ minWidth: 0, flex: 1 }}>
-                      <div style={{ fontWeight: 700, fontSize: 13.5 }}>{room.nama}</div>
-                      <div className="muted" style={{ fontSize: 12 }}>
+                      <div style={{ fontWeight: 700, fontSize: 14 }}>{room.nama}</div>
+                      <div className="muted" style={{ fontSize: 13 }}>
                         {room.gedung ?? '-'} • {room.kode}
                       </div>
                     </div>
                     <div style={{ textAlign: 'right' }}>
-                      <div className="mono" style={{ fontWeight: 700, fontSize: 13.5 }}>
+                      <div className="mono" style={{ fontWeight: 700, fontSize: 14 }}>
                         {formatNumber(room.total_booking)} booking
                       </div>
-                      <div className="muted" style={{ fontSize: 11.5 }}>
-                        {formatNumber(room.total_slot)} slot
+                      <div className="muted" style={{ fontSize: 13 }}>
+                        {formatNumber(room.total_slot)} SKS
                       </div>
                     </div>
                   </div>
@@ -344,7 +344,7 @@ export default function DekanatDashboardPage() {
                     }}
                   >
                     <div className="row-between" style={{ alignItems: 'flex-start', gap: 8 }}>
-                      <div style={{ fontWeight: 700, fontSize: 13.5, minWidth: 0 }}>{item.nama_kegiatan}</div>
+                      <div style={{ fontWeight: 700, fontSize: 14, minWidth: 0 }}>{item.nama_kegiatan}</div>
                       {item.status === 'cancelled_by_dekanat' ? (
                         <Badge tone="danger">
                           <CalendarX2 size={11} /> Dibatalkan
@@ -353,15 +353,15 @@ export default function DekanatDashboardPage() {
                         <Badge tone="warning">Override</Badge>
                       )}
                     </div>
-                    <div className="muted" style={{ fontSize: 12, marginTop: 3 }}>
+                    <div className="muted" style={{ fontSize: 13, marginTop: 3 }}>
                       {item.ruangan ?? '-'} • {item.prodi ?? '-'} • {formatDate(item.tanggal, 'dd MMM yyyy')}
                     </div>
                     {item.alasan ? (
-                      <div className="muted" style={{ fontSize: 12, marginTop: 4, fontStyle: 'italic' }}>
+                      <div className="muted" style={{ fontSize: 13, marginTop: 4, fontStyle: 'italic' }}>
                         “{item.alasan}”
                       </div>
                     ) : null}
-                    <div className="muted" style={{ fontSize: 11.5, marginTop: 4 }}>
+                    <div className="muted" style={{ fontSize: 13, marginTop: 4 }}>
                       {formatDateTime(item.updated_at)}
                     </div>
                   </Link>

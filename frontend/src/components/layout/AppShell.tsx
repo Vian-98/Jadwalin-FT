@@ -19,6 +19,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { api, parseApiError } from '@/lib/api';
+import Geser from '@/components/Geser';
 import { cn, NotificationListSkeleton, Spinner, ThemeToggle } from '@/components/ui';
 import UserAvatar from '@/components/UserAvatar';
 import UserSettingsModal from '@/components/UserSettingsModal';
@@ -121,7 +122,7 @@ export default function AppShell() {
           </div>
         </div>
 
-        <nav className="sidebar-nav" aria-label="Navigasi utama">
+        <Geser as="nav" className="sidebar-nav" aria-label="Navigasi utama">
           {Object.entries(grouped).map(([section, sectionItems]) => (
             <div key={section}>
               <div className="nav-section-label">{section}</div>
@@ -138,7 +139,7 @@ export default function AppShell() {
               ))}
             </div>
           ))}
-        </nav>
+        </Geser>
 
         <div className="sidebar-footer">
           <button
@@ -166,7 +167,7 @@ export default function AppShell() {
           <div className="topbar-mobile-brand">
             <img src="/logo.svg" alt="Logo Jadwalin FT" />
             <div>
-              <div className="brand-name" style={{ fontSize: 15 }}>
+              <div className="brand-name" style={{ fontSize: 16 }}>
                 Jadwalin FT
               </div>
             </div>
@@ -183,8 +184,8 @@ export default function AppShell() {
           >
             <UserAvatar name={user.name} photoUrl={user.profile_photo_url} size="sm" />
             <div className="topbar-profile-text">
-              <div style={{ fontSize: 13, fontWeight: 700 }}>{user.name}</div>
-              <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>{user.role_label}</div>
+              <div style={{ fontSize: 14, fontWeight: 700 }}>{user.name}</div>
+              <div style={{ fontSize: 13, color: 'var(--text-muted)' }}>{user.role_label}</div>
             </div>
           </button>
         </header>
@@ -332,9 +333,9 @@ function NotificationBell() {
                 >
                   {!item.read_at ? <span className="notif-dot" /> : <span style={{ width: 8, flex: 'none' }} />}
                   <div style={{ minWidth: 0 }}>
-                    <div style={{ fontWeight: 700, fontSize: 13.5 }}>{item.title || 'Notifikasi'}</div>
-                    <div style={{ fontSize: 13, color: 'var(--text-secondary)', marginTop: 2 }}>{item.message}</div>
-                    <div style={{ fontSize: 11.5, color: 'var(--text-muted)', marginTop: 5 }} title={formatDateTime(item.created_at)}>
+                    <div style={{ fontWeight: 700, fontSize: 14 }}>{item.title || 'Notifikasi'}</div>
+                    <div style={{ fontSize: 14, color: 'var(--text-secondary)', marginTop: 2 }}>{item.message}</div>
+                    <div style={{ fontSize: 13, color: 'var(--text-muted)', marginTop: 5 }} title={formatDateTime(item.created_at)}>
                       {relativeTime(item.created_at)}
                     </div>
                   </div>

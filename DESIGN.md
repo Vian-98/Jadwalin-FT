@@ -8,11 +8,11 @@
 
 - **Nama Aplikasi:** Jadwalin FT — Sistem Penjadwalan WAR Ruangan Fakultas Teknik Universitas Lampung
 - **Jenis Aplikasi:** Portal Akademik & Dashboard Operasional Penjadwalan Ruangan
-- **Preset Gaya Visual:** **A. Solid Clean Dual-Theme** (permukaan solid bersih tanpa gradien ramai, kontras tinggi di Light & Dark Mode)
+- **Preset Gaya Visual:** Solid di area kerja, **liquid glass** di atas latar biru untuk hero, login, dan navigasi (`frontend/src/styles/glass.css`)
 - **Mode Tema:** Dual-Theme (Light Default + Dark Mode via `[data-theme='dark']`)
-- **Warna Aksen Utama:** `#1A2D54` (Light) / `#E7C983` (Dark)
+- **Warna Aksen Utama:** `#0D47A1` biru Teknik (Light) / `#E7C983` (Dark)
 - **Warna Aksen Sekunder / Highlight:** `#D4AF37` / `#FFEEB5`
-- **Pairing Tipografi:** `Plus Jakarta Sans` (UI & Heading) + `JetBrains Mono` (Jam Slot, Kode Ruangan, Kuota `3/7`)
+- **Pairing Tipografi:** `Plus Jakarta Sans` (UI & Heading) + `JetBrains Mono` (Jam Slot, Kode Ruangan)
 
 ---
 
@@ -20,19 +20,19 @@
 
 1. **Anti Gradien Berlebihan:** Dilarang menggunakan latar atau tombol gradien warna-warni yang ramai pada aplikasi kerja harian. Utamakan permukaan solid bersih dengan kontras teks tinggi (`>= 4.5:1`), pembeda lewat border halus, warna aksen, dan hierarki teks.
 2. **Soft Rounded (Tidak Kaku):**
-   - Kartu utama / panel modal: `border-radius: 20px–22px`
-   - Input, tombol, dropdown, & sub-kartu: `border-radius: 12px–16px`
+   - Kartu utama / panel modal: `border-radius: 16px–18px`
+   - Input, tombol, dropdown, & sub-kartu: `border-radius: 10px–12px`
    - Badge / pill navigasi: `border-radius: 999px`
 3. **Generous Whitespace (Anti Dempet):**
    - Jarak bernapas yang jelas antara sidebar, topbar, dan konten utama (`padding: 24px–32px` di desktop, `gap: 20px–24px` antar kartu).
 4. **Proporsi Tipografi Terukur:**
-   - Skala font dasar desktop `14px–15px` agar kartu, tabel, dan tombol proporsional.
+   - Skala font: `13` (keterangan) · `14` (label/tabel) · `15` (isi) · `17` (judul kartu) · `26` (judul halaman). Tidak ada teks di bawah `13px`.
 5. **Tanpa Emoji Unicode Mentah:** Seluruh ikon memakai `lucide-react` (stroke `1.75px`).
 6. **Bahasa Manusiawi (Tanpa Jargon Teknis):** Tidak memajang istilah database/framework/error stack mentah ke pengguna akhir.
 7. **Identitas Unik:** Logo SVG & favicon khusus **Jadwalin FT** (bukan default Vite/React).
-8. **Status Slot Minimalis (Anti Ramai):**
-   - Di kalender, sel jam hanya menampilkan **`Kosong`**, **`Terisi`**, atau **`Tutup`**.
-   - Informasi kuota 50% prodi luar cukup tampil sebagai 1 pill ringkas di header ruangan (`Kuota Luar: 3/7`, `Kuota Luar Penuh`, atau `Terbuka Penuh`).
+8. **Status Sesi Minimalis (Anti Ramai):**
+   - Kalender menampilkan ruangan × 4 sesi; sel hanya berisi **`Kosong`**, nama kegiatan, atau **`Ditutup`**.
+   - Lokasi, jumlah kursi, dan batas minimal tampil di bawah nama ruangan.
 
 ---
 
@@ -40,9 +40,9 @@
 
 ```css
 :root {
-  --bg: #f6f8fb;
+  --bg: #f2f6fd;
   --surface: #ffffff;
-  --surface-subtle: #f0f4f9;
+  --surface-subtle: #f1f3f7;
   --border: rgba(15, 23, 42, 0.10);
   --border-strong: rgba(15, 23, 42, 0.18);
 
@@ -50,9 +50,9 @@
   --text-secondary: #475569;
   --text-muted: #64748b;
 
-  --accent: #1a2d54;
-  --accent-hover: #132240;
-  --accent-soft: rgba(26, 45, 84, 0.10);
+  --accent: #0d47a1;
+  --accent-hover: #0a3880;
+  --accent-soft: rgba(13, 71, 161, 0.10);
   --accent-contrast: #ffffff;
   --highlight-gold: #d4af37;
   --highlight-focus: rgba(212, 175, 55, 0.28);
@@ -64,10 +64,10 @@
   --danger: #be123c;
   --danger-soft: rgba(190, 18, 60, 0.10);
 
-  --radius-card: 20px;
-  --radius-control: 14px;
+  --radius-card: 16px;
+  --radius-control: 10px;
   --radius-pill: 999px;
-  --shadow-card: 0 10px 30px -12px rgba(15, 23, 42, 0.08);
+  --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.05);
   --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, monospace;
 }
@@ -118,3 +118,11 @@
 - [ ] Seluruh teks, input, tabel, drawer, dan badge terbaca kontras di **Light Mode** & **Dark Mode**.
 - [ ] Responsif di Desktop (`1280×800`), Mobile (`390×844`), dan stabil di zoom `90%–125%`.
 - [ ] Bebas elemen debug, akun dummy hardcoded, atau lorem ipsum.
+
+## Gerak
+
+- Semua animasi ada di `frontend/src/styles/gerak.css`, pembantunya di `frontend/src/lib/gerak.ts`.
+- Pindah halaman dan ganti tema memakai View Transition; browser yang tidak mendukung langsung berganti.
+- Tombol pilihan (tab, hari, menu sidebar) dibungkus `Geser` supaya penandanya mengalir.
+- Pembiasan tepi kaca hanya di Chromium; browser lain memakai blur biasa.
+- `prefers-reduced-motion` mematikan semua gerak.

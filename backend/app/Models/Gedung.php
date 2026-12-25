@@ -10,7 +10,7 @@ class Gedung extends Model
 {
     protected $table = 'gedung';
 
-    protected $fillable = ['nama', 'kode', 'jurusan_id'];
+    protected $fillable = ['nama', 'kode'];
 
     public function jurusan(): BelongsTo
     {

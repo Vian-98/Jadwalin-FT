@@ -36,7 +36,6 @@ export interface Jurusan {
   kode: string;
   gedung_utama: string | null;
   jumlah_prodi?: number;
-  jumlah_ruangan?: number;
   created_at?: string | null;
 }
 
@@ -56,8 +55,6 @@ export interface Gedung {
   id: number;
   nama: string;
   kode: string;
-  jurusan_id: number | null;
-  jurusan?: Pick<Jurusan, 'id' | 'nama' | 'nama_singkat'> | null;
   jumlah_ruangan?: number;
   created_at?: string | null;
 }
@@ -79,15 +76,14 @@ export interface Ruangan {
   nama: string;
   kode: string;
   gedung_id: number;
-  jurusan_id: number;
   lantai: string;
   kapasitas: number;
+  minimal_mahasiswa: number;
   fasilitas: Partial<Fasilitas>;
   kondisi: 'baik' | 'rusak_ringan' | 'rusak_berat';
   is_active: boolean;
   catatan: string | null;
   gedung?: Pick<Gedung, 'id' | 'nama' | 'kode'> | null;
-  jurusan?: Pick<Jurusan, 'id' | 'nama' | 'nama_singkat'> | null;
   created_at?: string | null;
 }
 
@@ -100,12 +96,6 @@ export interface PeriodeWar {
   tanggal_akhir_war: string;
   tanggal_berlaku_mulai: string;
   tanggal_berlaku_akhir: string;
-  persentase_lock: number;
-  batas_prioritas_pemilik_at?: string | null;
-  is_priority_cutoff_passed?: boolean;
-  jam_mulai_operasional: string;
-  jam_akhir_operasional: string;
-  durasi_slot_menit: number;
   hari_operasional: number[];
   batas_batal_jam: number;
   status: 'draft' | 'aktif' | 'tutup' | 'arsip';
@@ -117,51 +107,7 @@ export interface PeriodeWar {
   created_at?: string | null;
 }
 
-export type DisplayStatus =
-  | 'kosong'
-  | 'terisi'
-  | 'ditutup'
-  | 'tersedia'
-  | 'reserved_jurusan_sendiri'
-  | 'reserved_jurusan_lain'
-  | 'terbooking';
-
-export interface RoomQuotaInfo {
-  total_slot: number;
-  persentase_lock: number;
-  max_external: number;
-  used_external: number;
-  used_owner: number;
-  remaining_external: number;
-  is_cutoff_passed: boolean;
-  is_manual_override: boolean;
-  is_open_overflow: boolean;
-  is_external_full: boolean;
-}
-
-export interface QuickWarResult {
-  ruangan: Ruangan;
-  slot_ids: number[];
-  tanggal: string;
-  jam_mulai: string;
-  jam_selesai: string;
-  jumlah_slot: number;
-  is_owner_room: boolean;
-  eligible: boolean;
-  ineligible_reason: string | null;
-  quota: RoomQuotaInfo | null;
-}
-
-export interface QuickWarPayload {
-  periode: PeriodeWar | null;
-  hari_ke?: number;
-  hari_label?: string;
-  tanggal: string;
-  jam_mulai: string;
-  jam_selesai: string | null;
-  jumlah_slot: number;
-  results: QuickWarResult[];
-}
+export type DisplayStatus = 'kosong' | 'terisi' | 'ditutup';
 
 export interface SlotBookingInfo {
   booking_id: number;
@@ -187,13 +133,16 @@ export interface RoomSlot {
   jam_selesai_detik: string;
   status: 'tersedia' | 'terbooking' | 'ditutup';
   display_status: DisplayStatus;
-  reserved_for_jurusan_id: number | null;
-  reserved_for_jurusan: { id: number; nama: string; nama_singkat: string } | null;
   can_book: boolean;
-  can_start_booking?: boolean;
   is_masked: boolean;
   label: string | null;
   booking: SlotBookingInfo | null;
+}
+
+/** Slot 50 menit yang digabung menjadi satu sesi. */
+export interface SesiSlot extends RoomSlot {
+  slot_ids: number[];
+  sks: number;
 }
 
 export interface KalenderPayload {
@@ -201,14 +150,11 @@ export interface KalenderPayload {
   hari_ke?: number;
   hari_label?: string;
   hari_operasional_list?: { hari_ke: number; label: string; tanggal: string }[];
-  max_start_time?: string;
   tanggal: string | null;
-  sesi?: 'semua' | 'pagi' | 'siang' | 'sore';
   is_hari_operasional: boolean;
-  times: { jam_mulai: string; jam_selesai: string; label: string; can_start?: boolean }[];
+  times: { kategori: 'pagi' | 'siang'; jam_mulai: string; jam_selesai: string; sks: number }[];
   rooms: Ruangan[];
-  slots: RoomSlot[];
-  room_quotas?: Record<string, RoomQuotaInfo>;
+  slots: SesiSlot[];
 }
 
 export interface Booking {
@@ -224,6 +170,7 @@ export interface Booking {
   jam_selesai: string;
   jumlah_slot: number;
   nama_kegiatan: string;
+  jumlah_mahasiswa: number | null;
   nama_dosen?: string | null;
   keterangan: string | null;
   status: 'confirmed' | 'cancelled_by_prodi' | 'cancelled_by_dekanat';
@@ -304,14 +251,14 @@ export interface PublicPeriode {
   is_dalam_rentang_war: boolean;
   status: string;
   jumlah_ruangan: number;
-  slot_per_hari: number;
+  sesi_per_hari: number;
 }
 
 export interface PublicFilterOptions {
   gedung: { id: number; nama: string; kode: string }[];
   jurusan: { id: number; nama: string; nama_singkat: string; kode: string }[];
   prodi: { id: number; nama: string; jenjang: string; kode: string; jurusan_id: number | null }[];
-  ruangan: { id: number; nama: string; kode: string; gedung_id: number; jurusan_id: number; kapasitas: number }[];
+  ruangan: (Pick<Ruangan, 'id' | 'nama' | 'kode' | 'gedung_id' | 'lantai' | 'kapasitas' | 'minimal_mahasiswa' | 'fasilitas' | 'kondisi' | 'catatan'>)[];
 }
 
 export interface PublicJadwalItem {
@@ -330,6 +277,7 @@ export interface PublicJadwalItem {
     nama: string;
     kode: string;
     kapasitas: number;
+    lantai: string;
     gedung: { id: number; nama: string; kode: string } | null;
   } | null;
 }
@@ -459,7 +407,7 @@ export interface LaporanData {
     nama: string;
     kode: string;
     gedung: string | null;
-    jurusan: string | null;
+    lantai: string | null;
     kapasitas: number;
     total_booking: number;
     booking_aktif: number;

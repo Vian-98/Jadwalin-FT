@@ -263,4 +263,13 @@ class AuthTest extends ApiTestCase
             'password' => $captured->temporaryPassword,
         ])->assertOk()->assertJsonPath('data.user.must_change_password', true);
     }
+
+    public function test_batas_permintaan_mengembalikan_429(): void
+    {
+        for ($i = 0; $i < 61; $i++) {
+            $response = $this->getJson('/api/v1/public/periode-aktif');
+        }
+
+        $response->assertStatus(429)->assertJsonPath('success', false);
+    }
 }

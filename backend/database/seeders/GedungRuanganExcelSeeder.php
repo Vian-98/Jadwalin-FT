@@ -6,6 +6,7 @@ use App\Models\Gedung;
 use App\Models\Jurusan;
 use App\Models\Ruangan;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 
@@ -28,6 +29,17 @@ class GedungRuanganExcelSeeder extends Seeder
     ];
 
     public function run(): void
+    {
+        // Hanya untuk instalasi baru: seeder dijalankan setiap container start, jadi data
+        // yang sudah dikelola Dekanat tidak boleh ditimpa atau dimunculkan kembali.
+        if (Ruangan::exists()) {
+            return;
+        }
+
+        DB::transaction(fn () => $this->seedData());
+    }
+
+    private function seedData(): void
     {
         $path = database_path('seeders/data/Pendataan_Kelas_7_Jurusan_Fakultas_Teknik.xlsm');
         if (! is_file($path)) {
@@ -85,7 +97,6 @@ class GedungRuanganExcelSeeder extends Seeder
                 $gedungMap[$kodeGedung] = Gedung::updateOrCreate(['kode' => $kodeGedung], [
                     'nama' => $gedungNama,
                     'kode' => $kodeGedung,
-                    'jurusan_id' => $this->gedungOwnerJurusanId($gedungNama, $jurusanByName),
                 ]);
             }
 
@@ -98,7 +109,6 @@ class GedungRuanganExcelSeeder extends Seeder
                 'nama' => $namaRuang,
                 'kode' => $kode,
                 'gedung_id' => $gedungMap[$kodeGedung]->id,
-                'jurusan_id' => $jurusanByName[$jurusanNama]->id,
                 'lantai' => $lantai,
                 'kapasitas' => (int) round((float) ($data['E'] ?? 0)),
                 'fasilitas' => [
@@ -188,21 +198,6 @@ class GedungRuanganExcelSeeder extends Seeder
         ];
 
         return $map[$nama] ?? strtoupper(preg_replace('/[^A-Za-z0-9]/', '', $nama));
-    }
-
-    private function gedungOwnerJurusanId(string $gedungNama, array $jurusanByName): ?int
-    {
-        $owner = match ($gedungNama) {
-            'Gedung L' => 'Teknik Kimia',
-            'Gedung B' => 'Arsitektur',
-            'Gedung E', 'Ruang Baja' => 'Teknik Sipil',
-            'Gedung TG' => 'Teknik Geofisika',
-            // Gedung H dipakai bersama Teknik Mesin & Teknik Elektro; Gedung G dipakai Geodesi & Geofisika.
-            // Kepemilikan ruangan tetap ditentukan oleh ruangan.jurusan_id.
-            default => null,
-        };
-
-        return $owner ? $jurusanByName[$owner]->id : null;
     }
 
     private function mapKondisi(string $raw): string

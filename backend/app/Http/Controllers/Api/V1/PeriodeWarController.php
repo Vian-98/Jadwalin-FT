@@ -36,10 +36,6 @@ class PeriodeWarController extends Controller
     {
         $data = $request->validated();
         $data = array_merge([
-            'persentase_lock' => 50,
-            'jam_mulai_operasional' => '07:30',
-            'jam_akhir_operasional' => '19:10',
-            'durasi_slot_menit' => 50,
             'hari_operasional' => [1, 2, 3, 4, 5, 6],
             'batas_batal_jam' => config('jadwalin.booking_cancel_min_hours', 24),
         ], $data, [
@@ -63,7 +59,6 @@ class PeriodeWarController extends Controller
         $data = $request->validated();
         $merged = array_merge($periode->only([
             'tanggal_mulai_war', 'tanggal_akhir_war', 'tanggal_berlaku_mulai', 'tanggal_berlaku_akhir',
-            'jam_mulai_operasional', 'jam_akhir_operasional',
         ]), $data);
 
         $errors = [];
@@ -72,9 +67,6 @@ class PeriodeWarController extends Controller
         }
         if (strtotime((string) $merged['tanggal_berlaku_mulai']) > strtotime((string) $merged['tanggal_berlaku_akhir'])) {
             $errors['tanggal_berlaku_akhir'] = ['Tanggal berlaku akhir tidak boleh sebelum tanggal berlaku mulai.'];
-        }
-        if (strtotime((string) $merged['jam_mulai_operasional']) >= strtotime((string) $merged['jam_akhir_operasional'])) {
-            $errors['jam_akhir_operasional'] = ['Jam akhir operasional harus setelah jam mulai operasional.'];
         }
         if ($errors !== []) {
             throw ValidationException::withMessages($errors);
@@ -115,7 +107,6 @@ class PeriodeWarController extends Controller
         $this->activityLog->log('periode.activated', 'periode_war', $periode->id, [
             'nama' => $periode->nama,
             'total_slot' => $totalSlot,
-            'persentase_lock' => $periode->persentase_lock,
         ]);
 
         $periode->refresh();
@@ -123,7 +114,7 @@ class PeriodeWarController extends Controller
 
         return ApiResponse::success(
             new PeriodeWarResource($periode),
-            "Periode war berhasil diaktifkan. {$totalSlot} slot berhasil dibangkitkan.",
+            "Periode war berhasil diaktifkan. Jadwal {$totalSlot} SKS berhasil dibuat.",
         );
     }
 

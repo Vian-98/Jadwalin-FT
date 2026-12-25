@@ -19,7 +19,6 @@ class GedungRequest extends FormRequest
         return [
             'nama' => ['required', 'string', 'max:255'],
             'kode' => ['required', 'string', 'max:30', Rule::unique('gedung', 'kode')->ignore($id)],
-            'jurusan_id' => ['nullable', 'integer', 'exists:jurusan,id'],
         ];
     }
 }

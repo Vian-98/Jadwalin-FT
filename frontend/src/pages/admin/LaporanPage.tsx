@@ -77,7 +77,7 @@ const emptyFilters: ReportFilters = {
 };
 
 const CHART_COLORS = [
-  '#1a2d54',
+  '#0d47a1',
   '#d4af37',
   '#0f766e',
   '#b45309',
@@ -93,7 +93,7 @@ const tooltipStyle = {
   background: 'var(--surface)',
   border: '1px solid var(--border)',
   borderRadius: 12,
-  fontSize: 12.5,
+  fontSize: 13,
   color: 'var(--text-primary)',
   boxShadow: 'var(--shadow-pop)',
 };
@@ -182,10 +182,9 @@ export default function LaporanPage() {
     () =>
       ruanganList.filter((room) => {
         if (draft.gedung_id && String(room.gedung_id) !== draft.gedung_id) return false;
-        if (draft.jurusan_id && String(room.jurusan_id) !== draft.jurusan_id) return false;
         return true;
       }),
-    [ruanganList, draft.gedung_id, draft.jurusan_id],
+    [ruanganList, draft.gedung_id],
   );
 
   const applyFilters = () => {
@@ -443,7 +442,7 @@ export default function LaporanPage() {
               </Badge>
               {hasActiveFilters ? <Badge tone="info">Filter aktif</Badge> : null}
             </div>
-            <span className="muted" style={{ fontSize: 12.5 }}>
+            <span className="muted" style={{ fontSize: 13 }}>
               <CalendarRange size={13} style={{ display: 'inline', verticalAlign: '-2px', marginRight: 5 }} />
               Data dibuat {formatDateTime(report.generated_at)}
             </span>
@@ -452,28 +451,28 @@ export default function LaporanPage() {
           <div className="stats-grid" style={{ marginBottom: 0 }}>
             <StatCard
               label="Total Booking"
-              value={formatNumber(report.ringkasan.total_booking)}
+              value={report.ringkasan.total_booking}
               hint={`${formatNumber(report.ringkasan.booking_aktif)} aktif • ${formatNumber(report.ringkasan.booking_dibatalkan)} dibatalkan`}
               icon={LayoutGrid}
               tone="accent"
             />
             <StatCard
-              label="Slot Terpakai"
-              value={formatNumber(report.ringkasan.slot_terpakai)}
-              hint={`dari ${formatNumber(report.ringkasan.total_slot_tersedia)} slot tersedia`}
+              label="SKS Terpakai"
+              value={report.ringkasan.slot_terpakai}
+              hint={`dari ${formatNumber(report.ringkasan.total_slot_tersedia)} SKS tersedia`}
               icon={Building2}
               tone="success"
             />
             <StatCard
               label="Utilisasi Ruangan"
               value={formatPercent(report.ringkasan.utilisasi_persen)}
-              hint="Rasio slot terpakai terhadap total slot periode"
+              hint="SKS terpakai dibanding seluruh SKS periode"
               icon={Percent}
               tone="warning"
             />
             <StatCard
               label="Override Dekanat"
-              value={formatNumber(report.ringkasan.total_override)}
+              value={report.ringkasan.total_override}
               hint="Booking atas nama override Dekanat"
               icon={ShieldAlert}
               tone="warning"
@@ -491,31 +490,31 @@ export default function LaporanPage() {
                       <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
                       <XAxis
                         dataKey="name"
-                        tick={{ fontSize: 11.5, fill: 'var(--text-muted)' }}
+                        tick={{ fontSize: 13, fill: 'var(--text-muted)' }}
                         interval={0}
                         angle={-18}
                         textAnchor="end"
                         height={52}
                       />
-                      <YAxis allowDecimals={false} tick={{ fontSize: 11.5, fill: 'var(--text-muted)' }} />
+                      <YAxis allowDecimals={false} tick={{ fontSize: 13, fill: 'var(--text-muted)' }} />
                       <Tooltip
                         contentStyle={tooltipStyle}
-                        formatter={(value: number, name) => [formatNumber(value), name === 'total' ? 'Booking' : 'Slot']}
+                        formatter={(value: number, name) => [formatNumber(value), name === 'total' ? 'Booking' : 'SKS']}
                         labelFormatter={(_label, payload) =>
                           (payload?.[0]?.payload as { fullName?: string })?.fullName ?? ''
                         }
                       />
-                      <Bar dataKey="total" name="Total Booking" fill="#1a2d54" radius={[8, 8, 0, 0]} maxBarSize={44} />
-                      <Bar dataKey="slot" name="Slot Terpakai" fill="#d4af37" radius={[8, 8, 0, 0]} maxBarSize={44} />
+                      <Bar dataKey="total" name="Total Booking" fill="#0d47a1" radius={[8, 8, 0, 0]} maxBarSize={44} />
+                      <Bar dataKey="slot" name="SKS Terpakai" fill="#d4af37" radius={[8, 8, 0, 0]} maxBarSize={44} />
                     </BarChart>
                   </ResponsiveContainer>
                 </div>
               )}
             </SectionCard>
 
-            <SectionCard title="Distribusi Slot per Prodi" subtitle="Program studi dengan slot terpakai terbanyak">
+            <SectionCard title="Distribusi SKS per Prodi" subtitle="Program studi dengan SKS terpakai terbanyak">
               {pieProdi.length === 0 ? (
-                <EmptyState icon={GraduationCap} title="Belum ada slot terpakai" description="Distribusi akan muncul setelah ada booking aktif." />
+                <EmptyState icon={GraduationCap} title="Belum ada SKS terpakai" description="Distribusi akan muncul setelah ada booking aktif." />
               ) : (
                 <div className="chart-box">
                   <ResponsiveContainer width="100%" height="100%">
@@ -534,10 +533,10 @@ export default function LaporanPage() {
                       </Pie>
                       <Tooltip
                         contentStyle={tooltipStyle}
-                        formatter={(value: number) => [`${formatNumber(value)} slot`, 'Terpakai']}
+                        formatter={(value: number) => [`${formatNumber(value)} SKS`, 'Terpakai']}
                       />
                       <Legend
-                        wrapperStyle={{ fontSize: 12, color: 'var(--text-secondary)' }}
+                        wrapperStyle={{ fontSize: 13, color: 'var(--text-secondary)' }}
                         formatter={(value: string) => shortLabel(value, 22)}
                       />
                     </PieChart>
@@ -547,7 +546,7 @@ export default function LaporanPage() {
             </SectionCard>
           </div>
 
-          <SectionCard title="Booking per Jurusan" subtitle="Total booking dan slot terpakai tiap jurusan">
+          <SectionCard title="Booking per Jurusan" subtitle="Total booking dan SKS terpakai tiap jurusan">
             {barJurusan.length === 0 ? (
               <EmptyState icon={BarChart3} title="Belum ada data" description="Belum ada booking sesuai filter laporan." />
             ) : (
@@ -557,11 +556,11 @@ export default function LaporanPage() {
                     <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
                     <XAxis
                       dataKey="name"
-                      tick={{ fontSize: 11.5, fill: 'var(--text-muted)' }}
+                      tick={{ fontSize: 13, fill: 'var(--text-muted)' }}
                       interval={0}
                       height={42}
                     />
-                    <YAxis allowDecimals={false} tick={{ fontSize: 11.5, fill: 'var(--text-muted)' }} />
+                    <YAxis allowDecimals={false} tick={{ fontSize: 13, fill: 'var(--text-muted)' }} />
                     <Tooltip
                       contentStyle={tooltipStyle}
                       formatter={(value: number) => [formatNumber(value), 'Total Booking']}
@@ -620,10 +619,10 @@ export default function LaporanPage() {
                             <th className="num">Total Booking</th>
                             <th className="num">Aktif</th>
                             <th className="num">Dibatalkan</th>
-                            <th className="num">Slot Terpakai</th>
-                            <th className="num">Total Slot</th>
+                            <th className="num">SKS Terpakai</th>
+                            <th className="num">Total SKS</th>
                             <th className="num">Override</th>
-                            <th className="num">Rata² Slot/Booking</th>
+                            <th className="num">Rata² SKS/Booking</th>
                           </tr>
                         </thead>
                         <tbody>
@@ -638,10 +637,10 @@ export default function LaporanPage() {
                               <td data-label="Total Booking" className="num mono">{formatNumber(row.total_booking)}</td>
                               <td data-label="Aktif" className="num mono">{formatNumber(row.booking_aktif)}</td>
                               <td data-label="Dibatalkan" className="num mono">{formatNumber(row.booking_dibatalkan)}</td>
-                              <td data-label="Slot Terpakai" className="num mono">{formatNumber(row.slot_terpakai)}</td>
-                              <td data-label="Total Slot" className="num mono">{formatNumber(row.total_slot)}</td>
+                              <td data-label="SKS Terpakai" className="num mono">{formatNumber(row.slot_terpakai)}</td>
+                              <td data-label="Total SKS" className="num mono">{formatNumber(row.total_slot)}</td>
                               <td data-label="Override" className="num mono">{formatNumber(row.total_override)}</td>
-                              <td data-label="Rata² Slot/Booking" className="num mono">
+                              <td data-label="Rata² SKS/Booking" className="num mono">
                                 {Number(row.rata_slot_per_booking).toLocaleString('id-ID', { maximumFractionDigits: 2 })}
                               </td>
                             </tr>
@@ -667,11 +666,11 @@ export default function LaporanPage() {
                       <tr>
                         <th>Ruangan</th>
                         <th>Gedung</th>
-                        <th>Jurusan</th>
+                        <th>Lantai</th>
                         <th className="num">Kapasitas</th>
                         <th className="num">Total Booking</th>
                         <th className="num">Booking Aktif</th>
-                        <th className="num">Slot Terpakai</th>
+                        <th className="num">SKS Terpakai</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -682,11 +681,11 @@ export default function LaporanPage() {
                             <div className="cell-sub mono">{row.kode}</div>
                           </td>
                           <td data-label="Gedung">{row.gedung ?? '-'}</td>
-                          <td data-label="Jurusan">{row.jurusan ?? '-'}</td>
+                          <td data-label="Lantai">{row.lantai ?? '-'}</td>
                           <td data-label="Kapasitas" className="num mono">{formatNumber(row.kapasitas)}</td>
                           <td data-label="Total Booking" className="num mono">{formatNumber(row.total_booking)}</td>
                           <td data-label="Booking Aktif" className="num mono">{formatNumber(row.booking_aktif)}</td>
-                          <td data-label="Slot Terpakai" className="num mono">{formatNumber(row.slot_terpakai)}</td>
+                          <td data-label="SKS Terpakai" className="num mono">{formatNumber(row.slot_terpakai)}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -706,7 +705,7 @@ export default function LaporanPage() {
                         <th>Jurusan</th>
                         <th className="num">Total Booking</th>
                         <th className="num">Booking Aktif</th>
-                        <th className="num">Slot Terpakai</th>
+                        <th className="num">SKS Terpakai</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -717,7 +716,7 @@ export default function LaporanPage() {
                           </td>
                           <td data-label="Total Booking" className="num mono">{formatNumber(row.total_booking)}</td>
                           <td data-label="Booking Aktif" className="num mono">{formatNumber(row.booking_aktif)}</td>
-                          <td data-label="Slot Terpakai" className="num mono">{formatNumber(row.slot_terpakai)}</td>
+                          <td data-label="SKS Terpakai" className="num mono">{formatNumber(row.slot_terpakai)}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -736,8 +735,8 @@ export default function LaporanPage() {
                       <tr>
                         <th>Gedung</th>
                         <th className="num">Total Booking</th>
-                        <th className="num">Slot Terpakai</th>
-                        <th className="num">Total Slot Tersedia</th>
+                        <th className="num">SKS Terpakai</th>
+                        <th className="num">Total SKS Tersedia</th>
                         <th className="num">Utilisasi</th>
                       </tr>
                     </thead>
@@ -748,8 +747,8 @@ export default function LaporanPage() {
                             <div className="cell-primary">{row.nama}</div>
                           </td>
                           <td data-label="Total Booking" className="num mono">{formatNumber(row.total_booking)}</td>
-                          <td data-label="Slot Terpakai" className="num mono">{formatNumber(row.slot_terpakai)}</td>
-                          <td data-label="Total Slot Tersedia" className="num mono">{formatNumber(row.total_slot_tersedia)}</td>
+                          <td data-label="SKS Terpakai" className="num mono">{formatNumber(row.slot_terpakai)}</td>
+                          <td data-label="Total SKS Tersedia" className="num mono">{formatNumber(row.total_slot_tersedia)}</td>
                           <td data-label="Utilisasi" className="num">
                             <Badge tone={row.utilisasi_persen >= 50 ? 'success' : row.utilisasi_persen > 0 ? 'info' : 'default'}>
                               {formatPercent(row.utilisasi_persen)}

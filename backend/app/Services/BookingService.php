@@ -8,13 +8,13 @@ use App\Exceptions\ApiException;
 use App\Exceptions\BookingNotCancellableException;
 use App\Exceptions\InvalidSlotSelectionException;
 use App\Exceptions\SlotNotAvailableException;
-use App\Exceptions\SlotReservedException;
 use App\Exceptions\WarInactiveException;
 use App\Jobs\SendBookingCancelledByDekanatEmail;
 use App\Jobs\SendBookingConfirmationEmail;
 use App\Jobs\SendBookingMovedByDekanatEmail;
 use App\Models\Booking;
 use App\Models\BookingSlot;
+use App\Models\PeriodeWar;
 use App\Models\Prodi;
 use App\Models\RoomSlot;
 use App\Models\Ruangan;
@@ -29,11 +29,8 @@ use Illuminate\Support\Facades\DB;
 
 class BookingService
 {
-    public const MAX_START_TIME = '17:00:00';
-
     public function __construct(
         private readonly ActivityLogService $activityLog,
-        private readonly BookingQuotaValidator $quotaValidator,
     ) {
     }
 
@@ -62,8 +59,8 @@ class BookingService
         $targetRuanganId = (int) $targetRoomIds->first();
 
         $booking = DB::transaction(function () use ($actor, $data, $slotIds, $prodi, $isDekanat, $targetRuanganId) {
-            // Lock ruangan terlebih dahulu untuk menserialisasi validasi kuota 50% per ruangan/hari
-            $ruangan = Ruangan::with('jurusan')->whereKey($targetRuanganId)->lockForUpdate()->firstOrFail();
+            // Lock ruangan lebih dulu agar kapasitas yang divalidasi tidak berubah di tengah transaksi
+            $ruangan = Ruangan::whereKey($targetRuanganId)->lockForUpdate()->firstOrFail();
 
             $slots = RoomSlot::whereIn('id', $slotIds)->orderBy('id')->lockForUpdate()->get();
 
@@ -82,7 +79,8 @@ class BookingService
                 throw new WarInactiveException();
             }
 
-            $this->assertValidStartTime($first);
+            $this->assertSesi($first, $last);
+            $this->assertKapasitas($ruangan, (int) $data['jumlah_mahasiswa'], $isDekanat);
 
             foreach ($ordered as $slot) {
                 if ($slot->status !== StatusSlot::Tersedia) {
@@ -90,19 +88,7 @@ class BookingService
                 }
             }
 
-            $isExternal = (int) $prodi->jurusan_id !== (int) $ruangan->jurusan_id;
             $override = $isDekanat;
-
-            // Dynamic Quota Validator (Kombo Opsi A + Katup Pembuka Sisa, per ruangan per hari)
-            if (! $isDekanat) {
-                $this->quotaValidator->assertExternalQuotaAllowed(
-                    $periode,
-                    $ruangan,
-                    $prodi,
-                    $first->tanggal->toDateString(),
-                    $ordered->count(),
-                );
-            }
 
             RoomSlot::whereIn('id', $slotIds)->update(['status' => StatusSlot::Terbooking->value]);
 
@@ -116,8 +102,8 @@ class BookingService
                 'jam_mulai' => $first->jam_mulai,
                 'jam_selesai' => $last->jam_selesai,
                 'jumlah_slot' => $ordered->count(),
-                'is_external_jurusan' => $isExternal,
                 'nama_kegiatan' => $data['nama_kegiatan'],
+                'jumlah_mahasiswa' => (int) $data['jumlah_mahasiswa'],
                 'nama_dosen' => isset($data['nama_dosen']) && trim((string) $data['nama_dosen']) !== '' ? trim((string) $data['nama_dosen']) : null,
                 'keterangan' => $data['keterangan'] ?? null,
                 'status' => StatusBooking::Confirmed->value,
@@ -178,12 +164,8 @@ class BookingService
                 }
 
                 $periode = $locked->periodeWar;
-                $jadwal = Carbon::parse($locked->tanggal->toDateString().' '.$locked->jam_mulai, config('app.timezone'));
-                $batasJam = (int) ($periode->batas_batal_jam ?? config('jadwalin.booking_cancel_min_hours', 24));
-                $masihBoleh = $periode->isDalamRentangWar()
-                    || now()->lessThanOrEqualTo($jadwal->copy()->subHours($batasJam));
-
-                if (! $masihBoleh) {
+                if (! $this->masihDalamBatasPerubahan($periode, $locked->tanggal->toDateString(), $locked->jam_mulai)) {
+                    $batasJam = $this->batasPerubahanJam($periode);
                     throw new BookingNotCancellableException(
                         "Pembatalan hanya dapat dilakukan selama periode war aktif atau paling lambat {$batasJam} jam sebelum jadwal dimulai."
                     );
@@ -197,7 +179,6 @@ class BookingService
 
             RoomSlot::whereIn('id', $activeSlotIds)->orderBy('id')->lockForUpdate()->get();
 
-            // Bebaskan slot; nilai reserved_for_jurusan_id tetap dipertahankan.
             RoomSlot::whereIn('id', $activeSlotIds)->update(['status' => StatusSlot::Tersedia->value]);
 
             BookingSlot::where('booking_id', $locked->id)->where('is_active', true)
@@ -277,7 +258,8 @@ class BookingService
 
             $this->assertSameContext($newSlots);
             $ordered = $this->assertContiguous($newSlots);
-            $this->assertValidStartTime($ordered->first());
+            $this->assertSesi($ordered->first(), $ordered->last());
+            $this->assertKapasitas(Ruangan::findOrFail($ordered->first()->ruangan_id), $locked->jumlah_mahasiswa, true);
 
             foreach ($ordered as $slot) {
                 if ($slot->status !== StatusSlot::Tersedia) {
@@ -285,7 +267,7 @@ class BookingService
                 }
             }
 
-            // Lepas slot lama, pertahankan kuota reserved-nya.
+            // Lepas slot lama.
             if ($oldSlotIds !== []) {
                 RoomSlot::whereIn('id', $oldSlotIds)->update(['status' => StatusSlot::Tersedia->value]);
                 BookingSlot::where('booking_id', $locked->id)->where('is_active', true)
@@ -296,11 +278,6 @@ class BookingService
 
             $first = $ordered->first();
             $last = $ordered->last();
-            $destRuangan = Ruangan::find($first->ruangan_id);
-            $prodiModel = $locked->prodi;
-            $isExternal = $destRuangan && $prodiModel
-                ? ((int) $prodiModel->jurusan_id !== (int) $destRuangan->jurusan_id)
-                : $locked->is_external_jurusan;
 
             $locked->update([
                 'periode_war_id' => $first->periode_war_id,
@@ -310,7 +287,6 @@ class BookingService
                 'jam_mulai' => $first->jam_mulai,
                 'jam_selesai' => $last->jam_selesai,
                 'jumlah_slot' => $ordered->count(),
-                'is_external_jurusan' => $isExternal,
                 'is_dekanat_override' => true,
                 'alasan_override' => $reason,
             ]);
@@ -370,15 +346,18 @@ class BookingService
         $destRoomId = (int) $targetRoomIds->first();
 
         $booking = DB::transaction(function () use ($booking, $newSlotIds, $actor, $isDekanat, $destRoomId) {
-            // Lock ruangan secara terurut untuk mencegah deadlock & menserialisasi kuota 50%
+            // Lock ruangan secara terurut untuk mencegah deadlock
             $lockRoomIds = array_values(array_unique([(int) $booking->ruangan_id, $destRoomId]));
             sort($lockRoomIds);
-            $lockedRooms = Ruangan::with('jurusan')->whereIn('id', $lockRoomIds)->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+            $lockedRooms = Ruangan::whereIn('id', $lockRoomIds)->orderBy('id')->lockForUpdate()->get()->keyBy('id');
             $destRuangan = $lockedRooms->get($destRoomId);
 
             $locked = Booking::with('prodi')->whereKey($booking->id)->lockForUpdate()->firstOrFail();
             if ($locked->status !== StatusBooking::Confirmed) {
                 throw new BookingNotCancellableException('Hanya jadwal aktif yang dapat dipindahkan.', 'BOOKING_NOT_ACTIVE');
+            }
+            if (! $isDekanat) {
+                $this->assertBolehPindah($locked->periodeWar, $locked->tanggal->toDateString(), $locked->jam_mulai);
             }
 
             $oldSlotIds = BookingSlot::where('booking_id', $locked->id)
@@ -400,7 +379,12 @@ class BookingService
             $ordered = $this->assertContiguous($newSlots);
             $first = $ordered->first();
             $last = $ordered->last();
-            $this->assertValidStartTime($first);
+            $this->assertSesi($first, $last);
+            $this->assertKapasitas($destRuangan, $locked->jumlah_mahasiswa, $isDekanat);
+
+            if (! $isDekanat) {
+                $this->assertBolehPindah($first->periodeWar, $first->tanggal->toDateString(), $first->jam_mulai);
+            }
 
             // Slot tujuan harus kosong (kecuali bagian dari slot milik booking ini sendiri)
             foreach ($ordered as $slot) {
@@ -409,28 +393,10 @@ class BookingService
                 }
             }
 
-            // Bebaskan sementara slot lama di dalam transaksi agar kuota ruangan/hari yang sama tidak double-count
             if ($oldSlotIds !== []) {
                 RoomSlot::whereIn('id', $oldSlotIds)->update(['status' => StatusSlot::Tersedia->value]);
                 BookingSlot::where('booking_id', $locked->id)->where('is_active', true)
                     ->update(['is_active' => false]);
-            }
-
-            // Sementara tandai jumlah_slot = 0 di memori/DB sebelum cek kuota tujuan
-            $locked->update(['jumlah_slot' => 0]);
-
-            $periode = $first->periodeWar;
-            $prodi = $locked->prodi;
-            $isExternal = (int) $prodi->jurusan_id !== (int) $destRuangan->jurusan_id;
-
-            if (! $isDekanat) {
-                $this->quotaValidator->assertExternalQuotaAllowed(
-                    $periode,
-                    $destRuangan,
-                    $prodi,
-                    $first->tanggal->toDateString(),
-                    $ordered->count(),
-                );
             }
 
             RoomSlot::whereIn('id', $newSlotIds)->update(['status' => StatusSlot::Terbooking->value]);
@@ -443,7 +409,6 @@ class BookingService
                 'jam_mulai' => $first->jam_mulai,
                 'jam_selesai' => $last->jam_selesai,
                 'jumlah_slot' => $ordered->count(),
-                'is_external_jurusan' => $isExternal,
             ]);
 
             foreach ($ordered as $slot) {
@@ -472,13 +437,87 @@ class BookingService
         return $booking;
     }
 
-    private function assertValidStartTime(RoomSlot $firstSlot): void
+    private function batasPerubahanJam(PeriodeWar $periode): int
     {
-        if ((string) $firstSlot->jam_mulai >= self::MAX_START_TIME) {
-            throw new InvalidSlotSelectionException(
-                'Jam masuk kelas tidak boleh pada atau setelah pukul 17.00 WIB. Kelas yang dimulai sebelum pukul 17.00 (misal 16.40) tetap diperbolehkan.'
+        return (int) ($periode->batas_batal_jam ?? config('jadwalin.booking_cancel_min_hours', 24));
+    }
+
+    /**
+     * Aturan pembatalan & pemindahan oleh Staff Prodi: selama war aktif, atau paling lambat N jam sebelum jadwal.
+     */
+    private function masihDalamBatasPerubahan(PeriodeWar $periode, string $tanggal, string $jamMulai): bool
+    {
+        $jadwal = Carbon::parse($tanggal.' '.$jamMulai, config('app.timezone'));
+
+        return $periode->isDalamRentangWar()
+            || now()->lessThanOrEqualTo($jadwal->subHours($this->batasPerubahanJam($periode)));
+    }
+
+    /**
+     * Berlaku untuk jadwal asal maupun slot tujuan.
+     */
+    private function assertBolehPindah(PeriodeWar $periode, string $tanggal, string $jamMulai): void
+    {
+        if (! $this->masihDalamBatasPerubahan($periode, $tanggal, $jamMulai)) {
+            throw new BookingNotCancellableException(
+                "Pemindahan jadwal hanya dapat dilakukan selama periode war aktif atau paling lambat {$this->batasPerubahanJam($periode)} jam sebelum jadwal asal dan jadwal tujuan dimulai. Hubungi Dekanat bila perlu.",
+                'MOVE_NOT_ALLOWED',
             );
         }
+    }
+
+    /**
+     * Rentang slot harus tepat satu sesi tetap (Pagi/Siang, 3 atau 2 SKS).
+     */
+    private function assertSesi(RoomSlot $first, RoomSlot $last): void
+    {
+        $sesi = SlotGeneratorService::sesiUntuk((string) $first->jam_mulai, (string) $last->jam_selesai);
+        if ($sesi === null
+            || $sesi['jam_mulai'] !== substr((string) $first->jam_mulai, 0, 5)
+            || $sesi['jam_selesai'] !== substr((string) $last->jam_selesai, 0, 5)) {
+            throw new InvalidSlotSelectionException(
+                'Pilih tepat satu sesi: 07.30–10.00 (3 SKS), 10.00–11.40 (2 SKS), 13.00–15.30 (3 SKS), atau 15.30–17.10 (2 SKS).'
+            );
+        }
+    }
+
+    /**
+     * Kapasitas berlaku untuk semua; batas minimal hanya untuk Staff Prodi. Booking lama tanpa jumlah mahasiswa dilewati.
+     */
+    private function assertKapasitas(Ruangan $ruangan, ?int $jumlah, bool $isDekanat): void
+    {
+        if ($jumlah === null) {
+            return;
+        }
+        if ($jumlah > $ruangan->kapasitas) {
+            throw new ApiException('CAPACITY_EXCEEDED', "Jumlah mahasiswa ({$jumlah}) melebihi kapasitas {$ruangan->nama} ({$ruangan->kapasitas} kursi).", null, 422);
+        }
+        if (! $isDekanat && $jumlah < $ruangan->minimal_mahasiswa) {
+            throw new ApiException('BELOW_MINIMUM', "{$ruangan->nama} hanya untuk kelas minimal {$ruangan->minimal_mahasiswa} mahasiswa. Pilih ruangan yang lebih kecil.", null, 422);
+        }
+    }
+
+    /**
+     * Dekanat menyesuaikan jumlah mahasiswa sebuah kelas.
+     */
+    public function updateJumlahMahasiswa(Booking $booking, int $jumlah, User $actor): Booking
+    {
+        DB::transaction(function () use ($booking, $jumlah, $actor) {
+            $locked = Booking::whereKey($booking->id)->lockForUpdate()->firstOrFail();
+            if ($locked->status !== StatusBooking::Confirmed) {
+                throw new BookingNotCancellableException('Hanya booking aktif yang dapat diubah.', 'BOOKING_NOT_ACTIVE');
+            }
+            $this->assertKapasitas($locked->ruangan, $jumlah, $actor->isDekanat());
+
+            $sebelum = $locked->jumlah_mahasiswa;
+            $locked->update(['jumlah_mahasiswa' => $jumlah]);
+            $this->activityLog->log('booking.students_updated', 'bookings', $locked->id, [
+                'sebelum' => $sebelum,
+                'sesudah' => $jumlah,
+            ], $actor);
+        });
+
+        return $booking->refresh();
     }
 
     public function bumpPublicScheduleVersion(): void

@@ -4,7 +4,7 @@
 
 .public-page {
   min-height: 100dvh;
-  background: #f1f6fc;
+  background: var(--bg);
   color: var(--text-primary);
   display: flex;
   flex-direction: column;
@@ -61,7 +61,7 @@
 
 .public-brand-title {
   font-weight: 800;
-  font-size: 15.5px;
+  font-size: 16px;
   letter-spacing: -0.02em;
   color: #0f2d52;
   line-height: 1.15;
@@ -79,7 +79,7 @@
 }
 
 .public-brand-sub {
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 500;
   color: var(--text-muted);
 }
@@ -93,7 +93,7 @@
 .public-nav-link {
   padding: 7px 12px;
   border-radius: 10px;
-  font-size: 13.5px;
+  font-size: 14px;
   font-weight: 600;
   color: var(--text-secondary);
   background: transparent;
@@ -114,14 +114,14 @@
 
 /* ── Hero Band Berwarna Biru Institusi + Aksen Emas (100% Data Live) ────── */
 .public-hero {
-  background: linear-gradient(135deg, #0d2749 0%, #143d6e 60%, #17528a 100%);
+  background: #12264a;
   color: #f8fafc;
   padding: 46px 0 50px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
 }
 
 [data-theme='dark'] .public-hero {
-  background: linear-gradient(135deg, #090e1a 0%, #0f192d 62%, #13223b 100%);
+  background: #0b101b;
   border-bottom-color: rgba(231, 201, 131, 0.16);
 }
 
@@ -141,7 +141,7 @@
   background: rgba(245, 197, 66, 0.14);
   border: 1px solid rgba(245, 197, 66, 0.34);
   color: #f8d775;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
   margin-bottom: 18px;
 }
@@ -169,7 +169,7 @@
 }
 
 .public-hero-desc {
-  font-size: 15px;
+  font-size: 16px;
   line-height: 1.65;
   color: #cbd5e1;
   max-width: 50ch;
@@ -195,7 +195,7 @@
   border: none;
   background: #f3cc65;
   color: #0d1b2e;
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 800;
   cursor: pointer;
   transition: background-color var(--transition), transform var(--transition);
@@ -217,7 +217,7 @@
   border: 1px solid rgba(255, 255, 255, 0.26);
   background: rgba(255, 255, 255, 0.08);
   color: #ffffff;
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 700;
   transition: background-color var(--transition), border-color var(--transition);
 }
@@ -233,7 +233,7 @@
   gap: 8px 18px;
   padding-top: 18px;
   border-top: 1px solid rgba(255, 255, 255, 0.12);
-  font-size: 12.5px;
+  font-size: 13px;
   color: #cbd5e1;
 }
 
@@ -274,14 +274,14 @@
 }
 
 .public-live-title {
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 700;
   color: #ffffff;
 }
 
 .public-live-sub {
-  font-size: 12px;
-  color: #93c5fd;
+  font-size: 13px;
+  color: #cbd5e1;
   margin-top: 2px;
 }
 
@@ -291,7 +291,7 @@
 
 .public-live-total {
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
   padding: 5px 11px;
   border-radius: 999px;
@@ -328,7 +328,7 @@
 }
 
 .public-jbar-name {
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 600;
   color: #e2e8f0;
   white-space: nowrap;
@@ -346,12 +346,12 @@
 .public-jbar-fill {
   height: 100%;
   border-radius: 999px;
-  background: linear-gradient(90deg, #38bdf8 0%, #f3cc65 100%);
+  background: #f3cc65;
 }
 
 .public-jbar-val {
   font-family: var(--font-mono);
-  font-size: 11.5px;
+  font-size: 13px;
   font-weight: 700;
   color: #f8d775;
   text-align: right;
@@ -367,7 +367,7 @@
   justify-content: space-between;
   gap: 10px;
   flex-wrap: wrap;
-  font-size: 11.5px;
+  font-size: 13px;
   color: #9fb3cc;
 }
 
@@ -408,7 +408,7 @@
   border: none;
   background: transparent;
   color: var(--text-secondary);
-  font-size: 13.5px;
+  font-size: 14px;
   font-weight: 700;
   display: inline-flex;
   align-items: center;
@@ -422,7 +422,7 @@
 }
 
 .public-seg-btn.is-active {
-  background: #123b66;
+  background: var(--accent);
   color: #ffffff;
 }
 
@@ -433,7 +433,7 @@
 
 .public-seg-count {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 13px;
   padding: 1px 6px;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.16);
@@ -465,7 +465,7 @@
   flex-wrap: wrap;
   padding: 14px 20px;
   border-bottom: 1px solid var(--border);
-  background: #f7faff;
+  background: var(--surface);
 }
 
 [data-theme='dark'] .public-toolbar {
@@ -486,7 +486,7 @@
   border: 1px solid transparent;
   background: transparent;
   color: var(--text-secondary);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
   cursor: pointer;
   display: inline-flex;
@@ -497,7 +497,7 @@
 
 .public-pill:hover {
   background: var(--surface);
-  color: #123b66;
+  color: var(--accent);
 }
 
 [data-theme='dark'] .public-pill:hover {
@@ -505,7 +505,7 @@
 }
 
 .public-pill.is-active {
-  background: #175b91;
+  background: var(--accent);
   color: #ffffff;
 }
 
@@ -530,7 +530,7 @@
   flex-wrap: wrap;
   padding: 11px 20px;
   border-bottom: 1px solid var(--border);
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--text-muted);
 }
 
@@ -559,7 +559,7 @@
 
 .public-schedule-item:hover {
   border-color: rgba(23, 91, 145, 0.35);
-  background: #f8fbff;
+  background: var(--surface-subtle);
 }
 
 [data-theme='dark'] .public-schedule-item:hover {
@@ -572,7 +572,7 @@
   padding: 9px 8px;
   border-radius: 11px;
   background: rgba(23, 91, 145, 0.10);
-  color: #123b66;
+  color: var(--accent);
 }
 
 [data-theme='dark'] .public-date-block {
@@ -581,20 +581,20 @@
 }
 
 .public-date-day {
-  font-size: 14.5px;
+  font-size: 16px;
   font-weight: 800;
   line-height: 1.2;
 }
 
 .public-date-time {
-  font-size: 11px;
+  font-size: 13px;
   font-family: var(--font-mono);
   font-weight: 600;
   margin-top: 3px;
 }
 
 .public-item-title {
-  font-size: 14.5px;
+  font-size: 16px;
   font-weight: 700;
   color: var(--text-primary);
 }
@@ -604,7 +604,7 @@
   flex-wrap: wrap;
   gap: 5px 14px;
   margin-top: 5px;
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--text-muted);
 }
 
@@ -624,12 +624,12 @@
 }
 
 .public-item-room-name {
-  font-size: 13.5px;
+  font-size: 14px;
   font-weight: 700;
 }
 
 .public-item-room-meta {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--text-muted);
   margin-top: 2px;
 }
@@ -648,7 +648,7 @@
   height: 46px;
   border-radius: 13px;
   background: rgba(23, 91, 145, 0.10);
-  color: #175b91;
+  color: var(--accent);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -661,13 +661,13 @@
 }
 
 .public-empty h3 {
-  font-size: 15.5px;
+  font-size: 16px;
   font-weight: 700;
   margin-bottom: 5px;
 }
 
 .public-empty p {
-  font-size: 13.5px;
+  font-size: 14px;
   color: var(--text-muted);
   max-width: 46ch;
   line-height: 1.55;
@@ -707,7 +707,7 @@
 
 .public-room-row:hover {
   border-color: rgba(23, 91, 145, 0.35);
-  background: #f8fbff;
+  background: var(--surface-subtle);
 }
 
 [data-theme='dark'] .public-room-row:hover {
@@ -723,19 +723,19 @@
 }
 
 .public-room-name {
-  font-size: 14.5px;
+  font-size: 16px;
   font-weight: 700;
   color: var(--text-primary);
 }
 
 .public-room-cap {
   font-family: var(--font-mono);
-  font-size: 11.5px;
+  font-size: 13px;
   font-weight: 600;
   padding: 2px 8px;
   border-radius: 999px;
   background: rgba(23, 91, 145, 0.08);
-  color: #175b91;
+  color: var(--accent);
   white-space: nowrap;
 }
 
@@ -745,7 +745,7 @@
 }
 
 .public-room-sub {
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--text-secondary);
   display: flex;
   align-items: center;
@@ -757,9 +757,9 @@
   background: none;
   border: none;
   padding: 0;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
-  color: #175b91;
+  color: var(--accent);
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -794,7 +794,7 @@
   justify-content: space-between;
   gap: 16px;
   flex-wrap: wrap;
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--text-muted);
 }
 
@@ -857,7 +857,7 @@
     padding: 28px 0 32px;
   }
   .public-hero h1 {
-    font-size: 27px;
+    font-size: 32px;
   }
   .public-hero-actions {
     flex-direction: column;

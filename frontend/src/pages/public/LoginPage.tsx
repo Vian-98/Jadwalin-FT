@@ -5,6 +5,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { AlertCircle, ArrowLeft, Eye, EyeOff, KeyRound, Lock, Mail, ShieldCheck, UserCheck } from 'lucide-react';
 import { Alert, Button, Input, ThemeToggle } from '@/components/ui';
+import { useKaca } from '@/lib/gerak';
 import { useAuthStore } from '@/stores/auth';
 import { parseApiError } from '@/lib/api';
 
@@ -40,6 +41,7 @@ const QUICK_ACCOUNTS = [
 ] as const;
 
 export default function LoginPage() {
+  const kartuRef = useKaca<HTMLDivElement>();
   const login = useAuthStore((state) => state.login);
   const navigate = useNavigate();
   const location = useLocation();
@@ -89,7 +91,7 @@ export default function LoginPage() {
         <ThemeToggle />
       </div>
 
-      <div className="auth-card">
+      <div ref={kartuRef} className="auth-card kaca-kilau">
         <div className="auth-brand">
           <img src="/logo.svg" alt="Logo Jadwalin FT" />
           <div>
@@ -149,7 +151,7 @@ export default function LoginPage() {
         >
           <div
             style={{
-              fontSize: 11.5,
+              fontSize: 13,
               fontWeight: 700,
               letterSpacing: '0.06em',
               textTransform: 'uppercase',
@@ -172,9 +174,9 @@ export default function LoginPage() {
               >
                 <span className="row" style={{ gap: 8, minWidth: 0 }}>
                   {acc.isAdmin ? <ShieldCheck size={15} /> : <UserCheck size={15} />}
-                  <span style={{ fontWeight: 700, fontSize: 13 }}>{acc.label}</span>
+                  <span style={{ fontWeight: 700, fontSize: 14 }}>{acc.label}</span>
                 </span>
-                <span className="muted" style={{ fontSize: 11.5 }}>
+                <span className="muted" style={{ fontSize: 13 }}>
                   {quickBusy === acc.email ? 'Masuk…' : acc.sub}
                 </span>
               </button>

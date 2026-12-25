@@ -178,7 +178,6 @@ export default function MasterJurusanPage() {
                   <th>Kode</th>
                   <th>Gedung Utama</th>
                   <th className="num">Prodi</th>
-                  <th className="num">Ruangan</th>
                   <th style={{ textAlign: 'right' }}>Aksi</th>
                 </tr>
               </thead>
@@ -192,7 +191,6 @@ export default function MasterJurusanPage() {
                     <td data-label="Kode" className="mono">{item.kode}</td>
                     <td data-label="Gedung Utama">{item.gedung_utama ?? '-'}</td>
                     <td data-label="Prodi" className="num mono">{item.jumlah_prodi ?? 0}</td>
-                    <td data-label="Ruangan" className="num mono">{item.jumlah_ruangan ?? 0}</td>
                     <td data-label="">
                       <div className="table-actions">
                         <Button
@@ -272,7 +270,7 @@ export default function MasterJurusanPage() {
             error={errors.gedung_utama?.message}
             {...register('gedung_utama')}
           />
-          <p className="muted" style={{ fontSize: 12.5 }}>
+          <p className="muted" style={{ fontSize: 13 }}>
             Jurusan yang masih memiliki prodi, gedung, atau ruangan terkait tidak dapat dihapus.
           </p>
         </form>

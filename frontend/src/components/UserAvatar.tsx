@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { resolveApiUrl } from '@/lib/api';
 import { initials } from '@/lib/format';
 import { cn } from '@/components/ui';
 
@@ -35,7 +36,7 @@ export default function UserAvatar({ name, photoUrl, size = 'md', className }: U
     >
       {showImg ? (
         <img
-          src={photoUrl!}
+          src={resolveApiUrl(photoUrl!)}
           alt={`Foto profil ${name}`}
           onLoad={() => setImgLoaded(true)}
           onError={() => setImgFailed(true)}

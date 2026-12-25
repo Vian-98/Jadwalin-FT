@@ -32,65 +32,34 @@ export default function WarBanner({ war }: { war: WarInfo }) {
     );
   }
 
+  const [label, kelas] = {
+    aktif: ['War sedang berlangsung', 'aktif'],
+    belum_mulai: ['Menunggu jadwal War', ''],
+    selesai: ['War telah berakhir', ''],
+  }[war.status];
+
   return (
-    <div
-      className="card"
-      style={{
-        padding: '18px 22px',
-        display: 'flex',
-        alignItems: 'center',
-        gap: 18,
-        flexWrap: 'wrap',
-        borderColor: 'var(--accent)',
-        background: 'linear-gradient(120deg, var(--accent-soft), transparent 55%), var(--surface)',
-      }}
-    >
-      <span className="stat-icon" style={{ width: 46, height: 46, borderRadius: 14 }}>
-        <Activity size={21} />
-      </span>
-      <div style={{ minWidth: 0, flex: '1 1 240px' }}>
-        <div className="row-wrap" style={{ gap: 8 }}>
-          <strong style={{ fontSize: 15.5 }}>{war.nama_periode}</strong>
-          {war.status === 'aktif' ? (
-            <span className="badge badge-success">
-              <span className="badge-dot" /> War sedang berlangsung
-            </span>
-          ) : war.status === 'belum_mulai' ? (
-            <span className="badge badge-info">
-              <span className="badge-dot" /> Menunggu jadwal War
-            </span>
-          ) : (
-            <span className="badge badge-warning">
-              <span className="badge-dot" /> War telah berakhir
-            </span>
-          )}
+    <div className="war-banner">
+      <div className="war-info">
+        <div className="row-wrap" style={{ gap: 10 }}>
+          <strong>{war.nama_periode}</strong>
+          <span className={`war-status ${kelas}`}>
+            <span className="badge-dot" /> {label}
+          </span>
         </div>
-        <div className="muted" style={{ fontSize: 13, marginTop: 4 }}>
+        <p>
           {war.status === 'belum_mulai'
             ? `War dimulai ${formatDateLong(war.tanggal_mulai_war)}`
             : `Berakhir ${formatDateLong(war.tanggal_akhir_war)}`}
           {war.semester ? ` • Semester ${war.semester} ${war.tahun_akademik ?? ''}` : ''}
-        </div>
+        </p>
       </div>
-      <div style={{ textAlign: 'right' }}>
-        <div
-          className="muted"
-          style={{ fontSize: 11.5, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em' }}
-        >
-          {war.status === 'belum_mulai' ? 'Mulai dalam' : war.status === 'aktif' ? 'Sisa waktu War' : 'Status'}
+      {war.status === 'selesai' ? null : (
+        <div className="war-waktu">
+          <span>{war.status === 'belum_mulai' ? 'Mulai dalam' : 'Sisa waktu War'}</span>
+          <b className={running && remaining < 86400 ? 'mendesak' : undefined}>{countdownText(remaining)}</b>
         </div>
-        <div
-          className="mono"
-          style={{
-            fontSize: 20,
-            fontWeight: 700,
-            marginTop: 2,
-            color: war.status === 'aktif' && remaining < 86400 ? 'var(--warning)' : 'var(--accent)',
-          }}
-        >
-          {war.status === 'selesai' ? 'Selesai' : countdownText(remaining)}
-        </div>
-      </div>
+      )}
     </div>
   );
 }

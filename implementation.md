@@ -1,4 +1,7 @@
 # Implementation Plan — Jadwalin FT
+
+> **Catatan:** aturan kuota 50%, jurusan pemilik ruangan, dan grid 14 slot di dokumen ini sudah tidak berlaku. Aturan terkini ada di `README.md`.
+
 ## Sistem Penjadwalan WAR Ruangan — Fakultas Teknik, Universitas Lampung
 
 **Dokumen Acuan:**

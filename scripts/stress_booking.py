@@ -159,10 +159,6 @@ def ensure_active_periode(client: Client, dekanat_token: str) -> dict[str, Any]:
         "tanggal_akhir_war": (now + timedelta(days=4)).isoformat(timespec="seconds"),
         "tanggal_berlaku_mulai": now.strftime("%Y-%m-%d"),
         "tanggal_berlaku_akhir": (now + timedelta(days=3)).strftime("%Y-%m-%d"),
-        "persentase_lock": 50,
-        "jam_mulai_operasional": "07:30",
-        "jam_akhir_operasional": "19:10",
-        "durasi_slot_menit": 50,
         "hari_operasional": [1, 2, 3, 4, 5, 6],
         "batas_batal_jam": 24,
     }
@@ -297,12 +293,11 @@ def activate_prodi_user(
 def choose_slot(cli: Client, token: str, tanggal: str) -> tuple[str, dict[str, Any]]:
     payload = cli.get("/kalender", token=token, params={"tanggal": tanggal})["data"]
     slots = payload.get("slots") or []
+    tanpa_minimal = {r["id"] for r in payload.get("rooms", []) if not r.get("minimal_mahasiswa")}
     candidates = [
         s
         for s in slots
-        if s.get("status") == "tersedia"
-        and s.get("display_status") == "tersedia"
-        and s.get("can_book") is True
+        if s.get("can_book") is True and s["ruangan_id"] in tanpa_minimal
     ]
     if not candidates:
         raise RuntimeError(f"Tidak ada slot tersedia pada {tanggal}.")
@@ -312,6 +307,7 @@ def choose_slot(cli: Client, token: str, tanggal: str) -> tuple[str, dict[str, A
     ruangan = next((r for r in payload.get("rooms", []) if r["id"] == slot["ruangan_id"]), None)
     slot_info = {
         "id": slot["id"],
+        "slot_ids": slot["slot_ids"],
         "tanggal": slot["tanggal"],
         "jam_mulai": slot["jam_mulai"],
         "jam_selesai": slot["jam_selesai"],
@@ -429,7 +425,8 @@ def main() -> int:
         def fire(idx: int) -> None:
             account = active_accounts[idx % len(active_accounts)]
             body = {
-                "room_slot_ids": [slot["id"]],
+                "room_slot_ids": slot["slot_ids"],
+                "jumlah_mahasiswa": 1,
                 "nama_kegiatan": f"Uji Konkurensi Booking #{idx + 1}",
                 "keterangan": "Stress test atomik — aman dibatalkan otomatis.",
             }

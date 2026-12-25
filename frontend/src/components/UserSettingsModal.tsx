@@ -511,7 +511,7 @@ export default function UserSettingsModal({
         {/* Footer Modal: Pintasan Keluar (sangat membantu di Mobile) */}
         {onLogout ? (
           <div className="profile-modal-foot">
-            <span className="muted" style={{ fontSize: 12 }}>
+            <span className="muted" style={{ fontSize: 13 }}>
               Masuk sebagai <strong>{user.role_label}</strong>
             </span>
             <button
@@ -542,8 +542,8 @@ export default function UserSettingsModal({
           <div className="profile-lightbox" onClick={(event) => event.stopPropagation()}>
             <div className="profile-lightbox-head">
               <div>
-                <div style={{ fontWeight: 700, fontSize: 15 }}>Pratinjau Foto Profil</div>
-                <div className="muted" style={{ fontSize: 12 }}>
+                <div style={{ fontWeight: 700, fontSize: 16 }}>Pratinjau Foto Profil</div>
+                <div className="muted" style={{ fontSize: 13 }}>
                   {user.name}
                 </div>
               </div>

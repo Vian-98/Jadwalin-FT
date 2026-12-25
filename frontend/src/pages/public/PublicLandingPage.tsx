@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -16,7 +16,6 @@ import {
   MapPin,
   RotateCcw,
   Search,
-  ShieldCheck,
   UserCheck,
 } from 'lucide-react';
 import { api } from '@/lib/api';
@@ -27,8 +26,12 @@ import type {
   PublicPeriode,
 } from '@/lib/types';
 import { Button, EmptyState, Input, Pagination, ScheduleListSkeleton, Select, Skeleton, ThemeToggle } from '@/components/ui';
+import RoomDetail, { lokasiRuangan, type RoomInfo } from '@/components/RoomDetail';
 import { formatDate, formatDateLong, formatNumber } from '@/lib/format';
 import { useAuthStore } from '@/stores/auth';
+import Angka from '@/components/Angka';
+import Geser from '@/components/Geser';
+import { useKaca } from '@/lib/gerak';
 
 interface ScheduleFilters {
   hari_ke: string;
@@ -56,6 +59,11 @@ const DAYS = [
   { value: '6', label: 'Sabtu' },
 ] as const;
 
+/** Hari kuliah sekarang di WIB (1 = Senin); Minggu dianggap Senin. */
+function hariKuliah() {
+  return new Date(Date.now() + 7 * 3_600_000).getUTCDay() || 1;
+}
+
 export default function PublicLandingPage() {
   const status = useAuthStore((state) => state.status);
   const [activeTab, setActiveTab] = useState<'jadwal' | 'ruangan'>('jadwal');
@@ -63,8 +71,9 @@ export default function PublicLandingPage() {
   const [page, setPage] = useState(1);
   const [exporting, setExporting] = useState<'csv' | 'pdf' | null>(null);
 
-  const [dirJurusanId, setDirJurusanId] = useState('');
+  const [dirGedungId, setDirGedungId] = useState('');
   const [dirSearch, setDirSearch] = useState('');
+  const [roomDetail, setRoomDetail] = useState<RoomInfo | null>(null);
   const [showAllRooms, setShowAllRooms] = useState(false);
 
   const periodeQuery = useQuery({
@@ -105,6 +114,19 @@ export default function PublicLandingPage() {
     placeholderData: (previous) => previous,
   });
 
+  const hariIni = hariKuliah();
+  const totalQuery = useQuery({
+    queryKey: ['public', 'total-jadwal', hariIni],
+    queryFn: async () => {
+      const [semua, hari] = await Promise.all([
+        api.get('/public/jadwal'),
+        api.get('/public/jadwal', { params: { hari_ke: hariIni } }),
+      ]);
+      return { semua: Number(semua.data.meta?.total ?? 0), hari: Number(hari.data.meta?.total ?? 0) };
+    },
+    staleTime: 30_000,
+  });
+
   const periode = periodeQuery.data ?? null;
   const options = optionsQuery.data;
   const items = jadwalQuery.data?.items ?? [];
@@ -125,10 +147,9 @@ export default function PublicLandingPage() {
     if (!options) return [];
     return options.ruangan.filter((room) => {
       if (filters.gedung_id && String(room.gedung_id) !== filters.gedung_id) return false;
-      if (filters.jurusan_id && String(room.jurusan_id) !== filters.jurusan_id) return false;
       return true;
     });
-  }, [options, filters.gedung_id, filters.jurusan_id]);
+  }, [options, filters.gedung_id]);
 
   const filteredProdi = useMemo(() => {
     if (!options) return [];
@@ -137,54 +158,26 @@ export default function PublicLandingPage() {
     );
   }, [options, filters.jurusan_id]);
 
-  const gedungMap = useMemo(() => {
-    const map = new Map<number, string>();
-    options?.gedung.forEach((g) => map.set(g.id, g.nama));
-    return map;
-  }, [options]);
+  const gedungMap = useMemo(() => new Map(options?.gedung.map((g) => [g.id, g])), [options]);
 
-  const jurusanMap = useMemo(() => {
-    const map = new Map<number, { nama: string; singkat: string }>();
-    options?.jurusan.forEach((j) => map.set(j.id, { nama: j.nama, singkat: j.nama_singkat }));
-    return map;
-  }, [options]);
-
-  // Sebaran nyata ruangan per jurusan dari API (diurutkan terbanyak)
-  const jurusanDistribution = useMemo(() => {
+  // Sebaran ruangan per gedung, terbanyak lebih dulu
+  const gedungDistribution = useMemo(() => {
     if (!options) return [];
-    const counts = new Map<number, number>();
-    options.ruangan.forEach((room) => {
-      counts.set(room.jurusan_id, (counts.get(room.jurusan_id) ?? 0) + 1);
-    });
-    const list = options.jurusan.map((j) => ({
-      id: j.id,
-      nama: j.nama_singkat || j.nama,
-      fullNama: j.nama,
-      count: counts.get(j.id) ?? 0,
-    }));
-    list.sort((a, b) => b.count - a.count);
-    const max = Math.max(...list.map((i) => i.count), 1);
-    return list.map((item) => ({ ...item, pct: Math.round((item.count / max) * 100) }));
+    const list = options.gedung
+      .map((g) => ({ ...g, count: options.ruangan.filter((room) => room.gedung_id === g.id).length }))
+      .filter((g) => g.count > 0)
+      .sort((a, b) => b.count - a.count);
+    return list.map((g) => ({ ...g, pct: Math.round((g.count / list[0].count) * 100) }));
   }, [options]);
 
   const directoryRooms = useMemo(() => {
-    if (!options) return [];
     const q = dirSearch.trim().toLowerCase();
-    return options.ruangan.filter((room) => {
-      if (dirJurusanId && String(room.jurusan_id) !== dirJurusanId) return false;
-      if (q) {
-        const gedungNama = gedungMap.get(room.gedung_id)?.toLowerCase() ?? '';
-        const jurusanNama = jurusanMap.get(room.jurusan_id)?.nama.toLowerCase() ?? '';
-        return (
-          room.nama.toLowerCase().includes(q) ||
-          room.kode.toLowerCase().includes(q) ||
-          gedungNama.includes(q) ||
-          jurusanNama.includes(q)
-        );
-      }
-      return true;
-    });
-  }, [options, dirJurusanId, dirSearch, gedungMap, jurusanMap]);
+    return (options?.ruangan ?? []).filter(
+      (room) =>
+        (!dirGedungId || String(room.gedung_id) === dirGedungId) &&
+        (!q || [room.nama, room.kode, gedungMap.get(room.gedung_id)?.nama ?? ''].some((v) => v.toLowerCase().includes(q))),
+    );
+  }, [options, dirGedungId, dirSearch, gedungMap]);
 
   const visibleRooms = showAllRooms ? directoryRooms : directoryRooms.slice(0, 12);
 
@@ -193,16 +186,16 @@ export default function PublicLandingPage() {
     document.getElementById('workspace')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
-  const selectJurusanFromLiveCard = (jurusanId: number) => {
-    setDirJurusanId(String(jurusanId));
+  const selectGedung = (gedungId: number) => {
+    setDirGedungId(String(gedungId));
     setShowAllRooms(false);
     openWorkspace('ruangan');
   };
 
-  const inspectRoomSchedule = (roomId: number, jurusanId: number, gedungId: number) => {
+  const inspectRoomSchedule = (roomId: number, gedungId: number) => {
     setFilters({
       hari_ke: '',
-      jurusan_id: String(jurusanId),
+      jurusan_id: '',
       gedung_id: String(gedungId),
       prodi_id: '',
       ruangan_id: String(roomId),
@@ -233,14 +226,36 @@ export default function PublicLandingPage() {
   };
 
   const totalRuangan = periode?.jumlah_ruangan ?? options?.ruangan.length ?? 55;
-  const totalJurusan = options?.jurusan.length ?? 7;
-  const totalProdi = options?.prodi.length ?? 18;
+
+  const totalSesi = totalRuangan * (periode?.sesi_per_hari ?? 4);
+  const heroRef = useRef<HTMLElement>(null);
+  const [diAtasHero, setDiAtasHero] = useState(true);
+  useEffect(() => {
+    const pengamat = new IntersectionObserver(([hero]) => setDiAtasHero(hero.isIntersecting), {
+      rootMargin: '-84px 0px 0px 0px',
+    });
+    if (heroRef.current) pengamat.observe(heroRef.current);
+    return () => pengamat.disconnect();
+  }, []);
+  const kartuRef = useKaca<HTMLDivElement>();
+  const totalRef = useKaca<HTMLDListElement>();
+
+  const statistik = [
+    { label: 'Ruang kelas', nilai: options ? totalRuangan : null, ket: `di ${gedungDistribution.length} gedung` },
+    { label: 'Total kursi', nilai: options ? options.ruangan.reduce((n, room) => n + room.kapasitas, 0) : null, ket: 'kursi' },
+    { label: 'Kelas terjadwal', nilai: totalQuery.data?.semua ?? null, ket: 'per minggu' },
+    {
+      label: `Kosong hari ${DAYS[hariIni].label}`,
+      nilai: totalQuery.data && options ? totalSesi - totalQuery.data.hari : null,
+      ket: `dari ${formatNumber(totalSesi)} sesi`,
+    },
+  ];
 
   return (
     <div className="public-page">
       {/* ── Topbar Bersih ────────────────────────────────────────────────── */}
       <header className="public-nav">
-        <div className="public-container public-nav-inner">
+        <div className={`public-container public-nav-inner ${diAtasHero ? 'di-atas-hero' : ''}`}>
           <Link to="/" className="public-brand">
             <img src="/logo.svg" alt="Logo Jadwalin FT" />
             <span className="public-brand-title">Jadwalin FT</span>
@@ -263,8 +278,8 @@ export default function PublicLandingPage() {
         </div>
       </header>
 
-      {/* ── Hero Berwarna Biru-Emas + Data Nyata 7 Jurusan (Tanpa Decoy) ── */}
-      <section className="public-hero">
+      {/* ── Hero ── */}
+      <section className="public-hero" ref={heroRef}>
         <div className="public-container public-hero-grid">
           <div>
             <div className="public-hero-badge">
@@ -301,11 +316,7 @@ export default function PublicLandingPage() {
             <div className="public-hero-rules">
               <span>
                 <Clock3 size={14} />
-                Senin–Sabtu • Masuk &lt; 17.00 WIB
-              </span>
-              <span>
-                <ShieldCheck size={14} />
-                Proteksi kuota 50% pemilik ruang
+                Senin–Sabtu, 07.30–17.10 WIB
               </span>
               <span>
                 <FileText size={14} />
@@ -314,13 +325,13 @@ export default function PublicLandingPage() {
             </div>
           </div>
 
-          {/* Panel Data Nyata: Sebaran Ruang Kelas per Jurusan (Klik langsung filter!) */}
-          <div className="public-live-card" aria-label="Sebaran ruang kelas aktif Fakultas Teknik Unila">
+          {/* Sebaran ruang per gedung */}
+          <div ref={kartuRef} className="public-live-card kaca-kilau" aria-label="Sebaran ruang kelas aktif Fakultas Teknik Unila">
             <div className="public-live-head">
               <div>
                 <div className="public-live-title">Sebaran Ruang Kelas Aktif</div>
                 <div className="public-live-sub">
-                  {totalJurusan} Jurusan • {totalProdi} Program Studi (klik jurusan untuk lihat ruang)
+                  Pilih gedung untuk melihat ruangannya
                 </div>
               </div>
               <span className="public-live-total">{formatNumber(totalRuangan)} Ruang</span>
@@ -338,19 +349,13 @@ export default function PublicLandingPage() {
               </div>
             ) : (
               <div className="public-jurusan-bars">
-                {jurusanDistribution.map((j) => (
-                  <button
-                    key={j.id}
-                    type="button"
-                    className="public-jbar-btn"
-                    title={`Lihat ${j.count} ruang kelas ${j.fullNama}`}
-                    onClick={() => selectJurusanFromLiveCard(j.id)}
-                  >
-                    <span className="public-jbar-name">{j.nama}</span>
+                {gedungDistribution.map((g, i) => (
+                  <button key={g.id} type="button" className="public-jbar-btn" onClick={() => selectGedung(g.id)}>
+                    <span className="public-jbar-name">{g.nama}</span>
                     <span className="public-jbar-track">
-                      <span className="public-jbar-fill" style={{ width: `${j.pct}%`, display: 'block' }} />
+                      <span className="public-jbar-fill" style={{ width: `${g.pct}%`, display: 'block', '--i': i } as CSSProperties} />
                     </span>
-                    <span className="public-jbar-val">{j.count} ruang</span>
+                    <span className="public-jbar-val">{g.count} ruang</span>
                   </button>
                 ))}
               </div>
@@ -362,9 +367,23 @@ export default function PublicLandingPage() {
                   ? `Berlaku: ${formatDateLong(periode.tanggal_berlaku_mulai)} – ${formatDateLong(periode.tanggal_berlaku_akhir)}`
                   : 'Ruang kelas perkuliahan (non-laboratorium)'}
               </span>
-              <span>{periode ? `${periode.slot_per_hari} sesi/hari` : '14 sesi/hari'}</span>
+              <span>{periode?.sesi_per_hari ?? 4} sesi/hari</span>
             </div>
           </div>
+        </div>
+
+        <div className="public-container">
+          <dl ref={totalRef} className="public-stats kaca-kilau">
+            {statistik.map((item) => (
+              <div key={item.label}>
+                <dt>{item.label}</dt>
+                <dd>
+                  {item.nilai === null ? '–' : <Angka nilai={item.nilai} />}
+                  <small>{item.ket}</small>
+                </dd>
+              </div>
+            ))}
+          </dl>
         </div>
       </section>
 
@@ -372,7 +391,7 @@ export default function PublicLandingPage() {
       <main className="public-workspace" id="workspace">
         <div className="public-container">
           <div className="public-ws-header">
-            <div className="public-seg" role="tablist" aria-label="Pilih tampilan publik">
+            <Geser className="public-seg" role="tablist" aria-label="Pilih tampilan publik">
               <button
                 type="button"
                 role="tab"
@@ -395,7 +414,7 @@ export default function PublicLandingPage() {
                 Daftar Ruangan
                 <span className="public-seg-count">{formatNumber(totalRuangan)}</span>
               </button>
-            </div>
+            </Geser>
 
             {activeTab === 'jadwal' ? (
               <div className="row-wrap" style={{ gap: 8 }}>
@@ -437,7 +456,7 @@ export default function PublicLandingPage() {
             {activeTab === 'jadwal' ? (
               <>
                 <div className="public-toolbar">
-                  <div className="public-pill-row" role="tablist" aria-label="Pilih hari">
+                  <Geser className="public-pill-row" role="tablist" aria-label="Pilih hari">
                     {DAYS.map((day) => (
                       <button
                         key={day.value || 'all'}
@@ -450,7 +469,7 @@ export default function PublicLandingPage() {
                         {day.label}
                       </button>
                     ))}
-                  </div>
+                  </Geser>
                   {hasActiveFilters ? (
                     <Button type="button" variant="ghost" size="sm" icon={RotateCcw} onClick={resetFilters}>
                       Reset
@@ -614,7 +633,7 @@ export default function PublicLandingPage() {
                               <div className="public-item-room-name">{item.ruangan?.nama ?? 'Ruangan'}</div>
                               <div className="public-item-room-meta">
                                 <MapPin size={12} style={{ display: 'inline', verticalAlign: '-2px', marginRight: 3 }} />
-                                {item.ruangan?.gedung?.nama ?? '-'} • {item.ruangan?.kapasitas ?? '-'} kursi
+                                {lokasiRuangan(item.ruangan)}
                               </div>
                             </div>
                           </article>
@@ -628,32 +647,32 @@ export default function PublicLandingPage() {
             ) : (
               <>
                 <div className="public-toolbar">
-                  <div className="public-pill-row" role="group" aria-label="Saring ruangan menurut jurusan">
+                  <Geser className="public-pill-row" role="group" aria-label="Saring ruangan menurut gedung">
                     <button
                       type="button"
-                      className={`public-pill ${dirJurusanId === '' ? 'is-active' : ''}`}
+                      className={`public-pill ${dirGedungId === '' ? 'is-active' : ''}`}
                       onClick={() => {
-                        setDirJurusanId('');
+                        setDirGedungId('');
                         setShowAllRooms(false);
                       }}
                     >
                       Semua
                     </button>
-                    {options?.jurusan.map((jurusan) => (
+                    {gedungDistribution.map((g, i) => (
                       <button
-                        key={jurusan.id}
+                        key={g.id}
                         type="button"
-                        className={`public-pill ${dirJurusanId === String(jurusan.id) ? 'is-active' : ''}`}
+                        className={`public-pill ${dirGedungId === String(g.id) ? 'is-active' : ''}`}
                         onClick={() => {
-                          setDirJurusanId(String(jurusan.id));
+                          setDirGedungId(String(g.id));
                           setShowAllRooms(false);
                         }}
                       >
-                        {jurusan.nama_singkat || jurusan.nama}
+                        {g.nama}
                       </button>
                     ))}
-                  </div>
-                  <span style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>
+                  </Geser>
+                  <span style={{ fontSize: 13, color: 'var(--text-muted)' }}>
                     {formatNumber(directoryRooms.length)} ruang kelas
                   </span>
                 </div>
@@ -677,13 +696,13 @@ export default function PublicLandingPage() {
                   ) : directoryRooms.length === 0 ? (
                     <div className="public-empty">
                       <h3>Ruangan tidak ditemukan</h3>
-                      <p>Coba ubah kata kunci pencarian atau pilih tab Semua jurusan.</p>
+                      <p>Coba ubah kata kunci pencarian atau pilih semua gedung.</p>
                       <Button
                         variant="secondary"
                         size="sm"
                         onClick={() => {
                           setDirSearch('');
-                          setDirJurusanId('');
+                          setDirGedungId('');
                         }}
                       >
                         Reset
@@ -693,8 +712,7 @@ export default function PublicLandingPage() {
                     <>
                       <div className="public-rooms-grid">
                         {visibleRooms.map((room) => {
-                          const gedungNama = gedungMap.get(room.gedung_id) ?? 'Gedung FT';
-                          const jurusanNama = jurusanMap.get(room.jurusan_id)?.nama ?? '';
+                          const info = { ...room, gedung: gedungMap.get(room.gedung_id) ?? null };
                           const title =
                             room.nama.trim().toLowerCase() === room.kode.trim().toLowerCase() &&
                             !/^(aula|ruang|baja|studio)/i.test(room.nama)
@@ -708,17 +726,19 @@ export default function PublicLandingPage() {
                                 <span className="public-room-cap">{room.kapasitas} kursi</span>
                               </div>
                               <div className="public-room-sub">
-                                <span>
-                                  {gedungNama}
-                                  {jurusanNama ? ` • ${jurusanNama}` : ''}
+                                <span>{lokasiRuangan(info)}</span>
+                                <span className="row" style={{ gap: 14 }}>
+                                  <button type="button" className="public-room-act" onClick={() => setRoomDetail(info)}>
+                                    Detail
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="public-room-act"
+                                    onClick={() => inspectRoomSchedule(room.id, room.gedung_id)}
+                                  >
+                                    Jadwal
+                                  </button>
                                 </span>
-                                <button
-                                  type="button"
-                                  className="public-room-act"
-                                  onClick={() => inspectRoomSchedule(room.id, room.jurusan_id, room.gedung_id)}
-                                >
-                                  Jadwal <ArrowRight size={12} />
-                                </button>
                               </div>
                             </div>
                           );
@@ -749,7 +769,9 @@ export default function PublicLandingPage() {
         </div>
       </main>
 
-      {/* ── Footer 1 Baris Tenang ────────────────────────────────────────── */}
+      <RoomDetail room={roomDetail} onClose={() => setRoomDetail(null)} />
+
+      {/* ── Footer ────────────────────────────────────────── */}
       <footer className="public-footer">
         <div className="public-container public-footer-inner">
           <div className="public-footer-left">

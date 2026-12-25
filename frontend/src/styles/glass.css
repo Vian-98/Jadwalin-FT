@@ -1,0 +1,478 @@
+/* Liquid glass: kaca bening di atas latar biru Teknik. Dimuat paling akhir. */
+:root {
+  --kaca-latar: linear-gradient(150deg, rgba(120, 175, 255, 0.24), rgba(9, 44, 112, 0.42) 42%, rgba(9, 44, 112, 0.34));
+  --kaca-tepi: inset 0 1px 0 rgba(255, 255, 255, 0.6), inset 1px 0 0 rgba(255, 255, 255, 0.24),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.16), inset 0 0 22px rgba(255, 255, 255, 0.1);
+  --kaca-blur: blur(14px) saturate(125%);
+}
+
+/* Lapisan biru melengkung di belakang kaca */
+.public-hero,
+.auth-page,
+[data-theme='dark'] .public-hero {
+  position: relative;
+  background: #0d47a1 url('../assets/gelombang.svg') center / cover;
+}
+
+[data-theme='dark'] .public-hero,
+[data-theme='dark'] .auth-page {
+  background-image: linear-gradient(rgba(3, 10, 28, 0.62), rgba(3, 10, 28, 0.62)), url('../assets/gelombang.svg');
+}
+
+.auth-page {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* Permukaan kaca */
+.public-live-card,
+.public-stats,
+.auth-card,
+[data-theme='dark'] .public-live-card {
+  background: var(--kaca-latar);
+  border: 1px solid rgba(255, 255, 255, 0.26);
+  box-shadow: var(--kaca-tepi), 0 24px 50px -20px rgba(2, 16, 48, 0.6);
+  -webkit-backdrop-filter: var(--kaca-blur);
+  backdrop-filter: var(--kaca-blur);
+}
+
+.public-live-card {
+  border-radius: 28px;
+}
+
+/* Navigasi mengambang */
+.public-nav,
+[data-theme='dark'] .public-nav {
+  height: 0;
+  background: none;
+  border: 0;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+.public-nav-inner {
+  position: relative;
+  top: 14px;
+  width: calc(100% - 20px);
+  padding: 0 10px 0 16px;
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.84);
+  box-shadow: inset 0 1px 0 #fff, 0 12px 30px -14px rgba(4, 24, 66, 0.5);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  backdrop-filter: blur(20px) saturate(180%);
+}
+
+[data-theme='dark'] .public-nav-inner {
+  border-color: rgba(255, 255, 255, 0.18);
+  background: rgba(10, 22, 48, 0.74);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24), 0 12px 30px -14px #000;
+}
+
+.public-nav .btn,
+.public-nav .icon-btn {
+  border-radius: 999px;
+}
+
+.public-nav .icon-btn {
+  background: transparent;
+}
+
+.public-hero {
+  padding: 124px 0 48px;
+}
+
+.public-hero-desc,
+.public-hero-rules,
+.public-live-sub,
+.public-live-foot,
+[data-theme='dark'] .public-live-sub {
+  color: #e3edff;
+}
+
+.public-hero-badge {
+  background: rgba(255, 255, 255, 0.14);
+  border-color: rgba(255, 255, 255, 0.34);
+  color: #fff;
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+
+.public-btn-gold,
+.public-btn-outline-light {
+  border-radius: 999px;
+}
+
+.public-btn-gold {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.75), 0 12px 24px -12px rgba(0, 0, 0, 0.5);
+}
+
+.public-btn-outline-light {
+  background: rgba(255, 255, 255, 0.15);
+  border-color: rgba(255, 255, 255, 0.36);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+
+.public-live-total {
+  background: rgba(4, 24, 66, 0.42);
+}
+
+.public-live-total,
+.public-jbar-val,
+.public-seg-count,
+.public-date-time,
+.public-room-cap {
+  font-family: inherit;
+  font-variant-numeric: tabular-nums;
+}
+
+.public-jbar-name {
+  color: #fff;
+}
+
+.public-jbar-track {
+  background: rgba(4, 24, 66, 0.38);
+}
+
+.public-jbar-fill {
+  background: #f3cc65;
+}
+
+/* Angka total */
+.public-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 36px 0 0;
+  padding: 18px 0;
+  border-radius: 26px;
+}
+
+.public-stats > div {
+  padding: 0 24px;
+}
+
+.public-stats > div + div {
+  border-left: 1px solid rgba(255, 255, 255, 0.24);
+}
+
+.public-stats dt {
+  font-size: 14px;
+  font-weight: 600;
+  color: #e3edff;
+}
+
+.public-stats dd {
+  margin: 2px 0 0;
+  font-size: 32px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+  color: #fff;
+}
+
+.public-stats small {
+  margin-left: 6px;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: #e3edff;
+}
+
+/* Panel jadwal */
+.public-seg,
+.public-seg-btn {
+  border-radius: 999px;
+}
+
+.public-ws-card {
+  border-radius: 24px;
+}
+
+.public-date-block,
+.public-room-cap,
+.public-empty-icon {
+  background: var(--accent-soft);
+}
+
+/* Login dan halaman kata sandi: teks terang di atas kaca */
+.auth-card {
+  --text-primary: #fff;
+  --text-secondary: #f1f6ff;
+  --text-muted: #dce8ff;
+  --accent: #ffdc80;
+  --accent-hover: #ffe7a6;
+  --accent-contrast: #14213a;
+  --border: rgba(255, 255, 255, 0.26);
+  --danger: #ffd0d8;
+  --danger-bg: rgba(122, 10, 40, 0.6);
+  --danger-border: rgba(255, 190, 202, 0.5);
+  --success: #c9ffe9;
+  --success-bg: rgba(4, 84, 66, 0.6);
+  --info: #fff;
+  --info-bg: rgba(4, 24, 66, 0.45);
+  --info-border: rgba(255, 255, 255, 0.3);
+  background: linear-gradient(145deg, rgba(96, 156, 246, 0.26), rgba(8, 40, 102, 0.6) 40%, rgba(8, 40, 102, 0.52));
+  border-radius: 32px;
+  color: #fff;
+}
+
+.auth-card .input {
+  border-color: rgba(255, 255, 255, 0.34);
+  border-radius: 14px;
+  background: rgba(4, 24, 66, 0.36);
+  color: #fff;
+}
+
+.auth-card .input:focus {
+  border-color: #ffdc80;
+  box-shadow: 0 0 0 3px rgba(255, 220, 128, 0.32);
+}
+
+.auth-card .input:-webkit-autofill {
+  -webkit-text-fill-color: #fff;
+  box-shadow: 0 0 0 100px #15468f inset;
+}
+
+.auth-card .input-action:hover {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.auth-card .btn {
+  border-radius: 14px;
+}
+
+.auth-card .btn-primary {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.75);
+}
+
+.auth-card .btn-secondary {
+  border-color: rgba(255, 255, 255, 0.28);
+  background: rgba(255, 255, 255, 0.11);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.26);
+}
+
+.auth-card .btn-secondary:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.auth-theme-toggle .icon-btn {
+  border-color: rgba(255, 255, 255, 0.34);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  color: #fff;
+}
+
+/* Navbar bening selama masih di atas hero */
+.public-nav-inner {
+  transition: background-color 380ms ease, border-color 380ms ease, box-shadow 380ms ease;
+}
+
+.public-nav-inner.di-atas-hero,
+[data-theme='dark'] .public-nav-inner.di-atas-hero {
+  background: rgba(140, 188, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.3);
+  -webkit-backdrop-filter: var(--kaca-blur);
+  backdrop-filter: var(--kaca-blur);
+  box-shadow: var(--kaca-tepi), 0 12px 30px -14px rgba(4, 24, 66, 0.6);
+}
+
+.public-nav-inner :is(.public-brand-title, .public-brand-sub, .public-nav-link, .icon-btn, .btn) {
+  transition: color 380ms ease, background-color 380ms ease, border-color 380ms ease;
+}
+
+.di-atas-hero :is(.public-brand-title, .public-brand-sub, .public-nav-link, .icon-btn) {
+  color: #fff;
+}
+
+.di-atas-hero .icon-btn {
+  border-color: rgba(255, 255, 255, 0.34);
+}
+
+.di-atas-hero :is(.public-nav-link, .icon-btn):hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.di-atas-hero .btn-primary,
+.di-atas-hero .btn-primary:hover:not(:disabled) {
+  border-color: #fff;
+  background: #fff;
+  color: #0d47a1;
+}
+
+[data-theme='dark'] .public-page {
+  background: var(--bg);
+}
+
+.public-rooms-search {
+  width: 300px;
+}
+
+/* Aplikasi: gelombang yang sama di sidebar dan banner War */
+.sidebar,
+.war-banner {
+  background: var(--sidebar-bg) url('../assets/gelombang.svg') center / cover;
+}
+
+.sidebar {
+  background-image: linear-gradient(color-mix(in srgb, var(--sidebar-bg) 74%, transparent), var(--sidebar-bg) 88%),
+    url('../assets/gelombang.svg');
+}
+
+[data-theme='dark'] .war-banner {
+  background-image: linear-gradient(rgba(3, 10, 28, 0.55), rgba(3, 10, 28, 0.55)), url('../assets/gelombang.svg');
+}
+
+.war-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px 24px;
+  padding: 22px 24px;
+  border-radius: 24px;
+  color: #fff;
+  box-shadow: var(--shadow-card);
+}
+
+.war-info {
+  flex: 1 1 280px;
+  min-width: 0;
+}
+
+.war-info strong {
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.war-info p {
+  margin: 6px 0 0;
+  font-size: 14px;
+  color: #e3edff;
+}
+
+.war-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  background: rgba(4, 24, 66, 0.42);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.war-status.aktif .badge-dot {
+  background: #3ddc97;
+}
+
+.war-waktu {
+  padding: 12px 20px;
+  border: 1px solid rgba(255, 255, 255, 0.26);
+  border-radius: 18px;
+  background: var(--kaca-latar);
+  box-shadow: var(--kaca-tepi);
+  -webkit-backdrop-filter: var(--kaca-blur);
+  backdrop-filter: var(--kaca-blur);
+}
+
+.war-waktu span {
+  display: block;
+  font-size: 13px;
+  color: #e3edff;
+}
+
+.war-waktu b {
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.war-waktu .mendesak {
+  color: #ffdc80;
+}
+
+.mono {
+  font-family: inherit;
+}
+
+/* Aplikasi: kaca hanya pada lapisan yang mengambang */
+.topbar {
+  background: color-mix(in srgb, var(--surface) 72%, transparent);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  backdrop-filter: blur(20px) saturate(180%);
+}
+
+.drawer-backdrop,
+.modal-backdrop {
+  background: rgba(4, 20, 54, 0.4);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+
+@media (max-width: 720px) {
+  .public-hero h1 span {
+    display: block;
+  }
+
+  .public-rooms-search {
+    width: 100%;
+  }
+
+  .war-waktu {
+    flex: 1;
+  }
+
+  .public-nav-inner {
+    top: 10px;
+    padding: 0 8px 0 12px;
+  }
+
+  .auth-page {
+    padding: 76px 16px 24px;
+  }
+
+  .auth-card .btn .muted {
+    display: none;
+  }
+
+  .public-hero {
+    padding: 96px 0 32px;
+  }
+
+  .public-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: 16px;
+    margin-top: 24px;
+  }
+
+  .public-stats > div {
+    padding: 0 16px;
+  }
+
+  .public-stats > div:nth-child(3) {
+    border-left: 0;
+  }
+
+  .public-stats dd {
+    font-size: 27px;
+  }
+
+  .public-stats small {
+    display: block;
+    margin-left: 0;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .public-live-card,
+  .public-stats,
+  .auth-card {
+    background: #0b3a86;
+  }
+
+  .public-nav-inner {
+    background: var(--surface);
+  }
+}

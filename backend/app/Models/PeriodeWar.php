@@ -19,11 +19,6 @@ class PeriodeWar extends Model
         'tahun_akademik',
         'tanggal_mulai_war',
         'tanggal_akhir_war',
-        'persentase_lock',
-        'batas_prioritas_pemilik_at',
-        'jam_mulai_operasional',
-        'jam_akhir_operasional',
-        'durasi_slot_menit',
         'hari_operasional',
         'batas_batal_jam',
         'tanggal_berlaku_mulai',
@@ -39,12 +34,9 @@ class PeriodeWar extends Model
             'status' => StatusPeriodeWar::class,
             'tanggal_mulai_war' => 'datetime',
             'tanggal_akhir_war' => 'datetime',
-            'batas_prioritas_pemilik_at' => 'datetime',
             'tanggal_berlaku_mulai' => 'date',
             'tanggal_berlaku_akhir' => 'date',
             'hari_operasional' => 'array',
-            'persentase_lock' => 'integer',
-            'durasi_slot_menit' => 'integer',
             'batas_batal_jam' => 'integer',
         ];
     }
@@ -62,22 +54,6 @@ class PeriodeWar extends Model
     public function bookings(): HasMany
     {
         return $this->hasMany(Booking::class);
-    }
-
-    public function quotaOverrides(): HasMany
-    {
-        return $this->hasMany(RoomQuotaOverride::class);
-    }
-
-    public function isPriorityCutoffPassed(?Carbon $waktu = null): bool
-    {
-        if (! $this->batas_prioritas_pemilik_at) {
-            return false;
-        }
-
-        $waktu ??= now();
-
-        return $waktu->greaterThanOrEqualTo($this->batas_prioritas_pemilik_at);
     }
 
     public function isDalamRentangWar(?Carbon $waktu = null): bool

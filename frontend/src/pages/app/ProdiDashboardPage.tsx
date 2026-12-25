@@ -16,7 +16,7 @@ import { api } from '@/lib/api';
 import type { Booking, ProdiDashboard } from '@/lib/types';
 import { BookingStatusBadge, Button, EmptyState, SectionCard, Skeleton, StatCard, StatCardSkeleton } from '@/components/ui';
 import { useAuthStore } from '@/stores/auth';
-import { formatDate, formatDateLong, formatNumber, formatTimeRange } from '@/lib/format';
+import { formatDate, formatDateLong, formatTimeRange } from '@/lib/format';
 import WarBanner from '@/components/WarBanner';
 
 function BookingRow({ booking }: { booking: Booking }) {
@@ -46,13 +46,13 @@ function BookingRow({ booking }: { booking: Booking }) {
         <CalendarDays size={19} />
       </div>
       <div style={{ minWidth: 0, flex: 1 }}>
-        <div style={{ fontWeight: 700, fontSize: 14 }}>{booking.nama_kegiatan}</div>
-        <div className="muted" style={{ fontSize: 12.5, marginTop: 2 }}>
+        <div style={{ fontWeight: 700, fontSize: 15 }}>{booking.nama_kegiatan}</div>
+        <div className="muted" style={{ fontSize: 13, marginTop: 2 }}>
           {formatDate(booking.tanggal, 'EEEE, dd MMM yyyy')} • {formatTimeRange(booking.jam_mulai, booking.jam_selesai)}
         </div>
-        <div className="muted" style={{ fontSize: 12.5, marginTop: 2 }}>
+        <div className="muted" style={{ fontSize: 13, marginTop: 2 }}>
           <MapPin size={12} style={{ display: 'inline', verticalAlign: '-2px', marginRight: 4 }} />
-          {booking.ruangan?.nama ?? '-'} — {booking.ruangan?.gedung?.nama ?? '-'} • {booking.jumlah_slot} slot
+          {booking.ruangan?.nama ?? '-'} — {booking.ruangan?.gedung?.nama ?? '-'} • {booking.jumlah_slot} SKS
         </div>
       </div>
       <BookingStatusBadge status={booking.status} label={booking.status_label} />
@@ -123,29 +123,29 @@ export default function ProdiDashboardPage() {
           <div className="stats-grid" style={{ marginBottom: 0 }}>
             <StatCard
               label="Booking Aktif"
-              value={formatNumber(data.stats.total_booking_aktif)}
+              value={data.stats.total_booking_aktif}
               hint="Total booking terkonfirmasi pada periode aktif"
               icon={CalendarCheck2}
               tone="accent"
             />
             <StatCard
               label="Jadwal Hari Ini"
-              value={formatNumber(data.stats.jadwal_hari_ini)}
+              value={data.stats.jadwal_hari_ini}
               hint={formatDate(today, 'EEEE, dd MMM yyyy')}
               icon={CalendarDays}
               tone="success"
             />
             <StatCard
               label="Jadwal Mendatang"
-              value={formatNumber(data.stats.jadwal_mendatang)}
+              value={data.stats.jadwal_mendatang}
               hint="Booking aktif yang belum selesai"
               icon={CalendarClock}
               tone="info"
             />
             <StatCard
-              label="Slot Terpakai"
-              value={formatNumber(data.stats.total_slot_terpakai)}
-              hint="Akumulasi slot pada booking aktif"
+              label="SKS Terpakai"
+              value={data.stats.total_slot_terpakai}
+              hint="Akumulasi SKS pada booking aktif"
               icon={LayoutGrid}
               tone="warning"
             />
@@ -165,7 +165,7 @@ export default function ProdiDashboardPage() {
                 <EmptyState
                   icon={CalendarDays}
                   title="Tidak ada jadwal hari ini"
-                  description="Program studi Anda belum memiliki booking aktif untuk hari ini. Gunakan kalender untuk mencari slot yang tersedia."
+                  description="Program studi Anda belum memiliki booking aktif untuk hari ini. Gunakan kalender untuk mencari sesi kosong."
                   action={
                     <Link to="/app/kalender" className="btn btn-soft btn-sm">
                       <DoorOpen size={15} /> Buka Kalender Ruangan
@@ -205,8 +205,8 @@ export default function ProdiDashboardPage() {
                     >
                       <div className="row-between" style={{ alignItems: 'flex-start' }}>
                         <div style={{ minWidth: 0 }}>
-                          <div style={{ fontWeight: 700, fontSize: 13.5 }}>{booking.nama_kegiatan}</div>
-                          <div className="muted" style={{ fontSize: 12, marginTop: 2 }}>
+                          <div style={{ fontWeight: 700, fontSize: 14 }}>{booking.nama_kegiatan}</div>
+                          <div className="muted" style={{ fontSize: 13, marginTop: 2 }}>
                             {booking.ruangan?.nama ?? '-'}
                           </div>
                         </div>
@@ -214,13 +214,13 @@ export default function ProdiDashboardPage() {
                           <Clock3 size={12} /> {formatTimeRange(booking.jam_mulai, booking.jam_selesai)}
                         </span>
                       </div>
-                      <div className="muted" style={{ fontSize: 12, marginTop: 8 }}>
-                        {formatDate(booking.tanggal, 'EEEE, dd MMM yyyy')} • {booking.jumlah_slot} slot
+                      <div className="muted" style={{ fontSize: 13, marginTop: 8 }}>
+                        {formatDate(booking.tanggal, 'EEEE, dd MMM yyyy')} • {booking.jumlah_slot} SKS
                       </div>
                     </div>
                   ))}
                   {data.periode_aktif ? (
-                    <div className="muted" style={{ fontSize: 12, textAlign: 'center', paddingTop: 4 }}>
+                    <div className="muted" style={{ fontSize: 13, textAlign: 'center', paddingTop: 4 }}>
                       Periode aktif: {data.periode_aktif.nama}
                     </div>
                   ) : null}

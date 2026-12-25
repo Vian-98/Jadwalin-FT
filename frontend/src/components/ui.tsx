@@ -9,6 +9,8 @@ import {
   type TextareaHTMLAttributes,
 } from 'react';
 import { createPortal } from 'react-dom';
+import Angka from '@/components/Angka';
+import { transisiTema } from '@/lib/gerak';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -355,7 +357,7 @@ export function StatCard({
           </span>
         ) : null}
       </div>
-      <div className="stat-value">{value}</div>
+      <div className="stat-value">{typeof value === 'number' ? <Angka nilai={value} /> : value}</div>
       {hint ? <div className="stat-hint">{hint}</div> : null}
     </div>
   );
@@ -439,46 +441,6 @@ export function StatCardSkeleton() {
       </div>
       <Skeleton style={{ height: 30, width: '42%', marginTop: 10 }} />
       <Skeleton style={{ height: 11, width: '76%', marginTop: 8 }} />
-    </div>
-  );
-}
-
-export function CalendarGridSkeleton({ rooms = 5, slots = 7 }: { rooms?: number; slots?: number }) {
-  return (
-    <div className="stack" style={{ gap: 10 }} role="status" aria-label="Memuat kalender ruangan">
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: `92px repeat(${rooms}, minmax(0, 1fr))`,
-          gap: 8,
-          paddingBottom: 8,
-          borderBottom: '1px solid var(--border)',
-        }}
-      >
-        <Skeleton style={{ height: 42, borderRadius: 10 }} />
-        {Array.from({ length: rooms }).map((_, c) => (
-          <div key={c} className="stack" style={{ gap: 5 }}>
-            <Skeleton style={{ height: 14, width: '72%' }} />
-            <Skeleton style={{ height: 10, width: '52%' }} />
-            <Skeleton style={{ height: 16, width: '64%', borderRadius: 999 }} />
-          </div>
-        ))}
-      </div>
-      {Array.from({ length: slots }).map((_, r) => (
-        <div
-          key={r}
-          style={{
-            display: 'grid',
-            gridTemplateColumns: `92px repeat(${rooms}, minmax(0, 1fr))`,
-            gap: 8,
-          }}
-        >
-          <Skeleton style={{ height: 46, borderRadius: 10 }} />
-          {Array.from({ length: rooms }).map((__, c) => (
-            <Skeleton key={c} style={{ height: 46, borderRadius: 10 }} />
-          ))}
-        </div>
-      ))}
     </div>
   );
 }
@@ -811,7 +773,7 @@ export function ThemeToggle({ className }: { className?: string }) {
     <button
       type="button"
       className={cn('icon-btn', className)}
-      onClick={toggle}
+      onClick={(event) => transisiTema(event.currentTarget, toggle)}
       aria-label={theme === 'dark' ? 'Aktifkan mode terang' : 'Aktifkan mode gelap'}
       title={theme === 'dark' ? 'Mode terang' : 'Mode gelap'}
     >

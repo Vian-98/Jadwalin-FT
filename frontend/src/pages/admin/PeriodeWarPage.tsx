@@ -9,7 +9,6 @@ import {
   CheckCircle2,
   Edit3,
   Eye,
-  Lock,
   PlayCircle,
   Plus,
   StopCircle,
@@ -44,21 +43,24 @@ interface FormValues {
   tanggal_akhir_war: string;
   tanggal_berlaku_mulai: string;
   tanggal_berlaku_akhir: string;
-  persentase_lock: number;
-  batas_prioritas_pemilik_at: string;
-  jam_mulai_operasional: string;
-  jam_akhir_operasional: string;
-  durasi_slot_menit: number;
   batas_batal_jam: number;
 }
 
 interface PreviewData {
   jumlah_hari: number;
   jumlah_ruangan: number;
-  slot_per_hari: number;
-  total_slot: number;
-  slot_reserved_per_ruangan_per_hari: number;
+  sesi_per_hari: number;
+  sks_per_hari: number;
+  total_sesi: number;
 }
+
+const SESI = [
+  ['07.30–10.00', 'Pagi, 3 SKS'],
+  ['10.00–11.40', 'Pagi, 2 SKS'],
+  ['12.00–13.00', 'Isoma'],
+  ['13.00–15.30', 'Siang, 3 SKS'],
+  ['15.30–17.10', 'Siang, 2 SKS'],
+];
 
 const DAY_ORDER = [1, 2, 3, 4, 5, 6, 0];
 
@@ -77,11 +79,6 @@ function defaultFormValues(): FormValues {
     tanggal_akhir_war: format(addDays(today, 3), "yyyy-MM-dd'T'17:00"),
     tanggal_berlaku_mulai: format(today, 'yyyy-MM-dd'),
     tanggal_berlaku_akhir: format(addDays(today, 60), 'yyyy-MM-dd'),
-    persentase_lock: 50,
-    batas_prioritas_pemilik_at: '',
-    jam_mulai_operasional: '07:30',
-    jam_akhir_operasional: '19:10',
-    durasi_slot_menit: 50,
     batas_batal_jam: 24,
   };
 }
@@ -132,11 +129,6 @@ export default function PeriodeWarPage() {
         tanggal_akhir_war: toDateTimeLocal(editing.tanggal_akhir_war),
         tanggal_berlaku_mulai: editing.tanggal_berlaku_mulai?.slice(0, 10) ?? '',
         tanggal_berlaku_akhir: editing.tanggal_berlaku_akhir?.slice(0, 10) ?? '',
-        persentase_lock: editing.persentase_lock,
-        batas_prioritas_pemilik_at: editing.batas_prioritas_pemilik_at ? toDateTimeLocal(editing.batas_prioritas_pemilik_at) : '',
-        jam_mulai_operasional: editing.jam_mulai_operasional.slice(0, 5),
-        jam_akhir_operasional: editing.jam_akhir_operasional.slice(0, 5),
-        durasi_slot_menit: editing.durasi_slot_menit,
         batas_batal_jam: editing.batas_batal_jam,
       });
       setHari(editing.hari_operasional.map(Number));
@@ -156,11 +148,6 @@ export default function PeriodeWarPage() {
         tanggal_akhir_war: values.tanggal_akhir_war,
         tanggal_berlaku_mulai: values.tanggal_berlaku_mulai,
         tanggal_berlaku_akhir: values.tanggal_berlaku_akhir,
-        persentase_lock: Number(values.persentase_lock),
-        batas_prioritas_pemilik_at: values.batas_prioritas_pemilik_at ? values.batas_prioritas_pemilik_at : null,
-        jam_mulai_operasional: values.jam_mulai_operasional.slice(0, 5),
-        jam_akhir_operasional: values.jam_akhir_operasional.slice(0, 5),
-        durasi_slot_menit: Number(values.durasi_slot_menit),
         hari_operasional: hari,
         batas_batal_jam: Number(values.batas_batal_jam),
       };
@@ -173,7 +160,7 @@ export default function PeriodeWarPage() {
     onSuccess: () => {
       toast.success(
         editing ? 'Periode war berhasil diperbarui.' : 'Periode war berhasil dibuat sebagai draft.',
-        editing ? undefined : 'Aktifkan periode untuk membangkitkan slot ruangan.',
+        editing ? undefined : 'Aktifkan periode untuk membuat jadwal ruangan.',
       );
       queryClient.invalidateQueries({ queryKey: ['periode-war'] });
       setDrawerOpen(false);
@@ -230,8 +217,8 @@ export default function PeriodeWarPage() {
         <div>
           <h1 className="page-title">Periode WAR</h1>
           <p className="page-desc">
-            Atur periode War pemesanan ruangan. Mengaktifkan periode akan membangkitkan slot seluruh ruangan aktif
-            dengan pola alokasi {50}% bergantian sesuai pengaturan.
+            Atur periode War pemesanan ruangan. Mengaktifkan periode membuat 4 sesi per hari untuk
+            seluruh ruangan aktif.
           </p>
         </div>
         <div className="page-actions">
@@ -263,7 +250,7 @@ export default function PeriodeWarPage() {
           <EmptyState
             icon={CalendarClock}
             title="Belum ada periode War"
-            description="Buat periode War pertama, lalu aktifkan agar seluruh ruangan memiliki slot yang dapat dipesan."
+            description="Buat periode War pertama, lalu aktifkan agar seluruh ruangan memiliki sesi yang dapat dipesan."
             action={
               <Button size="sm" icon={Plus} onClick={() => { setEditing(null); setDrawerOpen(true); }}>
                 Buat Periode War
@@ -278,8 +265,8 @@ export default function PeriodeWarPage() {
                   <th>Periode</th>
                   <th>Rentang War</th>
                   <th>Masa Berlaku</th>
-                  <th>Operasional</th>
-                  <th className="num">Slot</th>
+                  <th>Hari</th>
+                  <th className="num">Total SKS</th>
                   <th>Status</th>
                   <th style={{ textAlign: 'right' }}>Aksi</th>
                 </tr>
@@ -303,17 +290,11 @@ export default function PeriodeWarPage() {
                       <div>{formatDate(item.tanggal_berlaku_mulai, 'dd MMM yyyy')}</div>
                       <div className="cell-sub">s.d. {formatDate(item.tanggal_berlaku_akhir, 'dd MMM yyyy')}</div>
                     </td>
-                    <td data-label="Operasional">
-                      <div className="mono" style={{ fontSize: 13 }}>
-                        {item.jam_mulai_operasional}–{item.jam_akhir_operasional}
-                      </div>
-                      <div className="cell-sub">
-                        {item.durasi_slot_menit} menit/slot • {item.hari_operasional.map((d) => dayName(d).slice(0, 3)).join(', ')}
-                      </div>
+                    <td data-label="Hari">
+                      {item.hari_operasional.map((d) => dayName(d).slice(0, 3)).join(', ')}
                     </td>
-                    <td data-label="Slot" className="num">
+                    <td data-label="Total SKS" className="num">
                       <div className="mono cell-primary">{item.total_slot ?? 0}</div>
-                      <div className="cell-sub">Lock {item.persentase_lock}%</div>
                     </td>
                     <td data-label="Status">
                       <PeriodeStatusBadge status={item.status} label={item.status_label} />
@@ -325,7 +306,7 @@ export default function PeriodeWarPage() {
                           size="sm"
                           className="btn-icon"
                           icon={Eye}
-                          title="Pratinjau pembangkitan slot"
+                          title="Pratinjau jadwal"
                           aria-label={`Pratinjau ${item.nama}`}
                           onClick={() => setPreviewId(item.id)}
                         />
@@ -466,50 +447,14 @@ export default function PeriodeWarPage() {
           <hr className="divider" style={{ margin: '2px 0' }} />
 
           <div className="stack" style={{ gap: 14 }}>
-            <div className="field-label">Pengaturan Slot & Alokasi</div>
-            <div className="form-grid-3">
-              <Input
-                label="Jam Mulai Operasional"
-                type="time"
-                required
-                error={errors.jam_mulai_operasional?.message}
-                {...register('jam_mulai_operasional', { required: 'Jam mulai wajib diisi' })}
-              />
-              <Input
-                label="Jam Akhir Operasional"
-                type="time"
-                required
-                error={errors.jam_akhir_operasional?.message}
-                {...register('jam_akhir_operasional', { required: 'Jam akhir wajib diisi' })}
-              />
-              <Input
-                label="Durasi Slot (menit)"
-                type="number"
-                min={10}
-                max={240}
-                required
-                error={errors.durasi_slot_menit?.message}
-                {...register('durasi_slot_menit', { ...numberFromInput(50), required: 'Durasi wajib diisi' })}
-              />
+            <div>
+              <div className="field-label">Sesi per hari</div>
+              <ul className="sesi-list">
+                {SESI.map(([jam, label]) => (
+                  <li key={jam}><span className="mono">{jam}</span> {label}</li>
+                ))}
+              </ul>
             </div>
-            <div className="form-grid">
-              <Input
-                label="Persentase Lock (%)"
-                type="number"
-                min={0}
-                max={100}
-                required
-                hint="Persentase jatah minimal yang dilindungi validator per ruangan/hari untuk jurusan pemilik."
-                error={errors.persentase_lock?.message}
-                {...register('persentase_lock', { ...numberFromInput(50), required: 'Persentase wajib diisi' })}
-              />
-              <Input
-                label="Batas Waktu Prioritas Pemilik (opsional)"
-                type="datetime-local"
-                hint="Jika diisi dan waktu ini terlewati, sisa slot kosong di setiap ruangan otomatis terbuka penuh untuk prodi luar."
-                error={errors.batas_prioritas_pemilik_at?.message}
-                {...register('batas_prioritas_pemilik_at')}
-              />
               <div className="field">
                 <span className="field-label">Hari Operasional</span>
                 <div
@@ -517,15 +462,14 @@ export default function PeriodeWarPage() {
                   style={{ gap: 8, padding: '9px 12px', border: '1px solid var(--border)', borderRadius: 13 }}
                 >
                   {DAY_ORDER.map((day) => (
-                    <label key={day} className="checkbox-row" style={{ fontSize: 13 }}>
+                    <label key={day} className="checkbox-row" style={{ fontSize: 14 }}>
                       <input type="checkbox" checked={hari.includes(day)} onChange={() => toggleDay(day)} />
                       {dayName(day)}
                     </label>
                   ))}
                 </div>
-                <span className="field-hint">Slot hanya dibangkitkan pada hari operasional yang dipilih.</span>
+                <span className="field-hint">Jadwal hanya dibuat pada hari yang dipilih.</span>
               </div>
-            </div>
           </div>
         </form>
       </SlideOver>
@@ -534,7 +478,7 @@ export default function PeriodeWarPage() {
       <SlideOver
         open={previewId !== null}
         onClose={() => setPreviewId(null)}
-        title="Pratinjau Pembangkitan Slot"
+        title="Pratinjau Jadwal"
         subtitle={previewPeriode ? previewPeriode.nama : 'Menghitung…'}
         footer={<Button variant="secondary" onClick={() => setPreviewId(null)}>Tutup</Button>}
       >
@@ -549,27 +493,13 @@ export default function PeriodeWarPage() {
         ) : (
           <div className="stack" style={{ gap: 16 }}>
             <div className="grid grid-2">
-              <StatCard label="Total Slot Dibangkitkan" value={previewQuery.data.total_slot.toLocaleString('id-ID')} icon={CheckCircle2} />
+              <StatCard label="Total Sesi" value={previewQuery.data.total_sesi.toLocaleString('id-ID')} icon={CheckCircle2} />
               <StatCard label="Ruangan Aktif" value={previewQuery.data.jumlah_ruangan.toLocaleString('id-ID')} tone="info" />
               <StatCard label="Hari Operasional" value={previewQuery.data.jumlah_hari.toLocaleString('id-ID')} tone="success" />
-              <StatCard label="Slot per Hari" value={`${previewQuery.data.slot_per_hari} slot`} hint="per ruangan" tone="warning" />
+              <StatCard label="Sesi per Hari" value={previewQuery.data.sesi_per_hari} hint={`${previewQuery.data.sks_per_hari} SKS per ruangan`} tone="warning" />
             </div>
             {previewPeriode ? (
               <div className="detail-list">
-                <div className="detail-row">
-                  <span className="detail-key">Alokasi prioritas jurusan</span>
-                  <span className="detail-val">
-                    {previewQuery.data.slot_reserved_per_ruangan_per_hari} slot / ruangan / hari (
-                    {previewPeriode.persentase_lock}%)
-                  </span>
-                </div>
-                <div className="detail-row">
-                  <span className="detail-key">Slot terbuka</span>
-                  <span className="detail-val">
-                    {previewQuery.data.slot_per_hari - previewQuery.data.slot_reserved_per_ruangan_per_hari} slot /
-                    ruangan / hari
-                  </span>
-                </div>
                 <div className="detail-row">
                   <span className="detail-key">Masa berlaku</span>
                   <span className="detail-val">
@@ -583,9 +513,8 @@ export default function PeriodeWarPage() {
                 </div>
               </div>
             ) : null}
-            <Alert tone="info" icon={Lock}>
-              Pola alokasi menggunakan pembagian bergantian 50% antara slot prioritas jurusan pemilik ruangan dan slot
-              terbuka untuk prodi lain. Pratinjau ini belum mengubah data apa pun.
+            <Alert tone="info" icon={Activity}>
+              Pratinjau ini belum mengubah data apa pun.
             </Alert>
           </div>
         )}
@@ -608,9 +537,9 @@ export default function PeriodeWarPage() {
               </>
             ) : (
               <>
-                Periode <strong>{confirm.periode.nama}</strong> akan diaktifkan dan seluruh slot ruangan untuk masa
+                Periode <strong>{confirm.periode.nama}</strong> akan diaktifkan dan seluruh sesi ruangan untuk masa
                 berlaku {formatDate(confirm.periode.tanggal_berlaku_mulai, 'dd MMM yyyy')} –{' '}
-                {formatDate(confirm.periode.tanggal_berlaku_akhir, 'dd MMM yyyy')} akan dibangkitkan. Proses ini tidak
+                {formatDate(confirm.periode.tanggal_berlaku_akhir, 'dd MMM yyyy')} akan dibuat. Proses ini tidak
                 dapat dibatalkan.
               </>
             )
