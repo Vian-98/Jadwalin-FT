@@ -5,10 +5,22 @@ namespace Database\Seeders;
 use App\Models\Jurusan;
 use App\Models\Prodi;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\DB;
 
 class JurusanProdiSeeder extends Seeder
 {
     public function run(): void
+    {
+        // Hanya untuk instalasi baru: seeder dijalankan setiap container start, jadi data
+        // yang sudah dikelola Dekanat tidak boleh ditimpa atau dimunculkan kembali.
+        if (Jurusan::exists() || Prodi::exists()) {
+            return;
+        }
+
+        DB::transaction(fn () => $this->seedData());
+    }
+
+    private function seedData(): void
     {
         $jurusanData = [
             ['kode' => 'TE', 'nama' => 'Teknik Elektro', 'nama_singkat' => 'Teknik Elektro', 'gedung_utama' => 'Gedung H'],

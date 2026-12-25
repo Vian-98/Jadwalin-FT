@@ -2,6 +2,11 @@ import axios, { AxiosError, type InternalAxiosRequestConfig } from 'axios';
 
 export const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api/v1').replace(/\/$/, '');
 
+/** Backend mengirim path relatif (/api/v1/...); arahkan ke host API karena SPA berjalan di origin berbeda. */
+export function resolveApiUrl(url: string): string {
+  return url.startsWith('/api/v1/') ? API_BASE_URL + url.slice('/api/v1'.length) : url;
+}
+
 export const api = axios.create({
   baseURL: API_BASE_URL,
   withCredentials: true,

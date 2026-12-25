@@ -154,4 +154,20 @@ class MasterDataTest extends ApiTestCase
             'is_active' => false,
         ])->assertOk()->assertJsonPath('data.is_active', false);
     }
+
+    public function test_seed_ulang_tidak_menimpa_perubahan_data_master(): void
+    {
+        $jurusan = \App\Models\Jurusan::where('kode', 'TE')->firstOrFail();
+        $jurusan->update(['nama' => 'Teknik Elektro dan Informatika']);
+        [$diubah, $dihapus] = \App\Models\Ruangan::orderBy('id')->limit(2)->get()->all();
+        $diubah->update(['kapasitas' => 777, 'is_active' => false]);
+        $dihapus->delete();
+
+        $this->seed();
+
+        $this->assertSame('Teknik Elektro dan Informatika', $jurusan->fresh()->nama);
+        $this->assertSame(777, $diubah->fresh()->kapasitas);
+        $this->assertFalse($diubah->fresh()->is_active);
+        $this->assertDatabaseMissing('ruangan', ['kode' => $dihapus->kode]);
+    }
 }

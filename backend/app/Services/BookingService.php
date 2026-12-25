@@ -15,6 +15,7 @@ use App\Jobs\SendBookingConfirmationEmail;
 use App\Jobs\SendBookingMovedByDekanatEmail;
 use App\Models\Booking;
 use App\Models\BookingSlot;
+use App\Models\PeriodeWar;
 use App\Models\Prodi;
 use App\Models\RoomSlot;
 use App\Models\Ruangan;
@@ -178,12 +179,8 @@ class BookingService
                 }
 
                 $periode = $locked->periodeWar;
-                $jadwal = Carbon::parse($locked->tanggal->toDateString().' '.$locked->jam_mulai, config('app.timezone'));
-                $batasJam = (int) ($periode->batas_batal_jam ?? config('jadwalin.booking_cancel_min_hours', 24));
-                $masihBoleh = $periode->isDalamRentangWar()
-                    || now()->lessThanOrEqualTo($jadwal->copy()->subHours($batasJam));
-
-                if (! $masihBoleh) {
+                if (! $this->masihDalamBatasPerubahan($periode, $locked->tanggal->toDateString(), $locked->jam_mulai)) {
+                    $batasJam = $this->batasPerubahanJam($periode);
                     throw new BookingNotCancellableException(
                         "Pembatalan hanya dapat dilakukan selama periode war aktif atau paling lambat {$batasJam} jam sebelum jadwal dimulai."
                     );
@@ -380,6 +377,9 @@ class BookingService
             if ($locked->status !== StatusBooking::Confirmed) {
                 throw new BookingNotCancellableException('Hanya jadwal aktif yang dapat dipindahkan.', 'BOOKING_NOT_ACTIVE');
             }
+            if (! $isDekanat) {
+                $this->assertBolehPindah($locked->periodeWar, $locked->tanggal->toDateString(), $locked->jam_mulai);
+            }
 
             $oldSlotIds = BookingSlot::where('booking_id', $locked->id)
                 ->where('is_active', true)
@@ -401,6 +401,10 @@ class BookingService
             $first = $ordered->first();
             $last = $ordered->last();
             $this->assertValidStartTime($first);
+
+            if (! $isDekanat) {
+                $this->assertBolehPindah($first->periodeWar, $first->tanggal->toDateString(), $first->jam_mulai);
+            }
 
             // Slot tujuan harus kosong (kecuali bagian dari slot milik booking ini sendiri)
             foreach ($ordered as $slot) {
@@ -470,6 +474,35 @@ class BookingService
         $booking->load(['periodeWar', 'ruangan.gedung', 'prodi.jurusan', 'user', 'slots.roomSlot']);
 
         return $booking;
+    }
+
+    private function batasPerubahanJam(PeriodeWar $periode): int
+    {
+        return (int) ($periode->batas_batal_jam ?? config('jadwalin.booking_cancel_min_hours', 24));
+    }
+
+    /**
+     * Aturan pembatalan & pemindahan oleh Staff Prodi: selama war aktif, atau paling lambat N jam sebelum jadwal.
+     */
+    private function masihDalamBatasPerubahan(PeriodeWar $periode, string $tanggal, string $jamMulai): bool
+    {
+        $jadwal = Carbon::parse($tanggal.' '.$jamMulai, config('app.timezone'));
+
+        return $periode->isDalamRentangWar()
+            || now()->lessThanOrEqualTo($jadwal->subHours($this->batasPerubahanJam($periode)));
+    }
+
+    /**
+     * Berlaku untuk jadwal asal maupun slot tujuan.
+     */
+    private function assertBolehPindah(PeriodeWar $periode, string $tanggal, string $jamMulai): void
+    {
+        if (! $this->masihDalamBatasPerubahan($periode, $tanggal, $jamMulai)) {
+            throw new BookingNotCancellableException(
+                "Pemindahan jadwal hanya dapat dilakukan selama periode war aktif atau paling lambat {$this->batasPerubahanJam($periode)} jam sebelum jadwal asal dan jadwal tujuan dimulai. Hubungi Dekanat bila perlu.",
+                'MOVE_NOT_ALLOWED',
+            );
+        }
     }
 
     private function assertValidStartTime(RoomSlot $firstSlot): void
