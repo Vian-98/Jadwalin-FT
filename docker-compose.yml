@@ -99,6 +99,8 @@ services:
       DEKANAT_PASSWORD: ${DEKANAT_PASSWORD:-JadwalinFT2026!}
     ports:
       - "${BACKEND_PORT:-8000}:80"
+    volumes:
+      - appstorage:/var/www/html/storage/app
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/api/v1/public/periode-aktif >/dev/null 2>&1 || exit 1"]
       interval: 10s
@@ -124,3 +126,4 @@ services:
 volumes:
   pgdata:
   redisdata:
+  appstorage:

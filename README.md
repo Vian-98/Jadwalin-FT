@@ -13,7 +13,7 @@ Seluruh stack berjalan **fully containerized** (PostgreSQL, Redis, Mailpit, Lara
 - **Kalender & WAR booking atomik:** grid 14 slot/hari (07:30–19:10, 50 menit), multi-slot berurutan, transaksi `SELECT FOR UPDATE` terurut, sehingga 20+ request paralel ke slot yang sama menghasilkan tepat 1 booking sukses dan sisanya `409 SLOT_TAKEN`.
 - **Lock 50% permanen per jurusan:** slot dibagi reserved untuk `ruangan.jurusan_id` dan open (umum) secara bergantian/cek polos (*checkerboard*) merata antar hari dan jam, termasuk ruangan berbagi Gedung H (Mesin vs Elektro) dan Gedung G/TG (Geodesi vs Geofisika).
 - **Kontrol penuh Dekanat:** CRUD master jurusan/prodi/gedung/ruangan, kelola pengguna Staff Prodi (1 akun aktif per prodi), buat/aktifkan/tutup periode WAR, kelola slot manual, override booking & pindah slot, pembatalan dengan alasan wajib, notifikasi in-app, laporan penggunaan (tabel + grafik + ekspor CSV/PDF), dan audit log permanen.
-- **Staff Prodi:** dashboard, kalender & booking, daftar booking dengan pembatalan sesuai aturan (war aktif atau minimal 24 jam sebelum jadwal), masking privasi untuk booking prodi lain, notifikasi, ubah password.
+- **Staff Prodi:** dashboard, kalender & booking, daftar booking dengan pembatalan & pemindahan sesuai aturan (war aktif atau minimal 24 jam sebelum jadwal), masking privasi untuk booking prodi lain, notifikasi, ubah password.
 - **Desain Solid Clean Dual-Theme:** Light & Dark mode, responsif desktop/mobile, slide-over drawer, logo & favicon kustom, tanpa emoji mentah — lihat `DESIGN.md`.
 
 ---
@@ -74,6 +74,8 @@ Saat pertama kali start, container backend otomatis menunggu PostgreSQL, menjala
 - 7 jurusan, **19 prodi** (18 `is_war_eligible = true` + PPI `is_war_eligible = false`), 7 gedung, **55 ruangan**;
 - 1 akun Staff Dekanat awal.
 
+Data master hanya diisi saat tabelnya masih kosong, sehingga perubahan oleh Dekanat tidak tertimpa ketika container restart.
+
 ### URL & Kredensial Awal
 
 | Tujuan | URL |
@@ -105,7 +107,7 @@ docker compose logs -f backend        # log backend (nginx, php-fpm, queue worke
 docker compose exec backend php artisan migrate:status
 docker compose exec backend php artisan db:seed --force
 docker compose down                   # hentikan (data volume tetap)
-docker compose down -v                # hentikan + hapus database/redis (reset bersih)
+docker compose down -v                # hentikan + hapus database/redis/foto profil (reset bersih)
 ```
 
 ---
@@ -122,7 +124,7 @@ Semua variabel root yang dapat diubah terdokumentasi di `.env.example`:
 
 **Email & antrean:** Semua email (password sementara, tautan reset password, konfirmasi booking, pembatalan oleh Dekanat, pindah slot oleh Dekanat) dikirim melalui antrean Redis oleh queue worker yang berjalan di dalam container backend. Di lingkungan lokal, SMTP diarahkan ke Mailpit (`mailpit:1025`, UI di port `8025`).
 
-**Produksi:** arahkan `MAIL_MAILER`/`MAIL_HOST`/`MAIL_PORT`/kredensial SMTP ke penyedia email resmi (mis. SMTP Unila), set `APP_ENV=production`, gunakan HTTPS di reverse proxy (cookie refresh otomatis `Secure` bila `APP_URL` berawalan `https://`), ganti `APP_KEY` dan password Dekanat, serta siapkan backup rutin volume `pgdata`.
+**Produksi:** arahkan `MAIL_MAILER`/`MAIL_HOST`/`MAIL_PORT`/kredensial SMTP ke penyedia email resmi (mis. SMTP Unila), set `APP_ENV=production`, gunakan HTTPS di reverse proxy (cookie refresh otomatis `Secure` bila `APP_URL` berawalan `https://`), ganti `APP_KEY` dan password Dekanat, serta siapkan backup rutin volume `pgdata` dan `appstorage` (foto profil; tidak tercakup `scripts/backup_db.sh`).
 
 **Backup PostgreSQL:** skrip `scripts/backup_db.sh` membuat dump terkompresi `.sql.gz` dari container `jadwalin-postgres` ke `./backups/` dan menghapus file lebih dari 14 hari:
 

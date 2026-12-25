@@ -623,4 +623,46 @@ class BookingTest extends ApiTestCase
         $this->assertSame(0, BookingSlot::count());
         $this->assertSame(1, DB::table('room_slots')->where('id', $slot->id)->where('status', 'tersedia')->count());
     }
+
+    public function test_pemindahan_prodi_setelah_war_mengikuti_batas_jam_untuk_asal_dan_tujuan(): void
+    {
+        $this->makePeriode([
+            'tanggal_akhir_war' => Carbon::today()->setTime(10, 0, 0),
+            'tanggal_berlaku_akhir' => Carbon::today()->addDays(3)->toDateString(),
+        ]);
+        $teUser = $this->makeStaffProdi('TE-S1', 'staff.te_batas@ft.unila.ac.id');
+        $headers = $this->authHeaders($teUser);
+        $prodi = $this->prodi('TE-S1');
+        $room = $this->roomOfJurusan('TE');
+        $besok = Carbon::today()->addDay()->toDateString();
+        $lusa = Carbon::today()->addDays(2)->toDateString();
+
+        [$asal] = $this->bookableSlots($prodi, $room, $lusa, 1);
+        $bookingId = $this->withHeaders($headers)->postJson('/api/v1/booking', [
+            'room_slot_ids' => [$asal->id],
+            'nama_kegiatan' => 'Uji Batas Pindah',
+        ])->assertStatus(201)->json('data.id');
+        [$tujuan] = $this->bookableSlots($prodi, $room, $lusa, 1);
+        [$tujuanDekat] = $this->bookableSlots($prodi, $room, $besok, 1);
+
+        // War selesai: tujuan < 24 jam ditolak, tujuan > 24 jam masih boleh.
+        Carbon::setTestNow(Carbon::parse(Carbon::today()->toDateString().' 12:00:00', 'Asia/Jakarta'));
+        $headers = $this->authHeaders($teUser);
+        $this->withHeaders($headers)->postJson("/api/v1/booking/{$bookingId}/pindah", ['room_slot_ids' => [$tujuanDekat->id]])
+            ->assertStatus(422)->assertJsonPath('error.code', 'MOVE_NOT_ALLOWED');
+        $this->withHeaders($headers)->postJson("/api/v1/booking/{$bookingId}/pindah", ['room_slot_ids' => [$tujuan->id]])
+            ->assertOk();
+
+        // Kurang dari 24 jam sebelum jadwal asal: Staff Prodi ditolak, Dekanat tetap boleh.
+        Carbon::setTestNow(Carbon::parse($lusa.' 06:30:00', 'Asia/Jakarta'));
+        $headers = $this->authHeaders($teUser);
+        $this->withHeaders($headers)->postJson("/api/v1/booking/{$bookingId}/pindah", ['room_slot_ids' => [$asal->id]])
+            ->assertStatus(422)->assertJsonPath('error.code', 'MOVE_NOT_ALLOWED');
+        $this->assertSame('tersedia', $asal->fresh()->status->value);
+        $this->assertSame('terbooking', $tujuan->fresh()->status->value);
+
+        $this->withHeaders($this->authHeaders($this->dekanat()))
+            ->postJson("/api/v1/booking/{$bookingId}/pindah", ['room_slot_ids' => [$asal->id]])
+            ->assertOk();
+    }
 }

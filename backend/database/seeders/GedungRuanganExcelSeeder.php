@@ -6,6 +6,7 @@ use App\Models\Gedung;
 use App\Models\Jurusan;
 use App\Models\Ruangan;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 
@@ -28,6 +29,17 @@ class GedungRuanganExcelSeeder extends Seeder
     ];
 
     public function run(): void
+    {
+        // Hanya untuk instalasi baru: seeder dijalankan setiap container start, jadi data
+        // yang sudah dikelola Dekanat tidak boleh ditimpa atau dimunculkan kembali.
+        if (Ruangan::exists()) {
+            return;
+        }
+
+        DB::transaction(fn () => $this->seedData());
+    }
+
+    private function seedData(): void
     {
         $path = database_path('seeders/data/Pendataan_Kelas_7_Jurusan_Fakultas_Teknik.xlsm');
         if (! is_file($path)) {
